@@ -1020,6 +1020,7 @@ ANTHROPIC_MODELS: Final[list[Model]] = [
         models_dev_reference=ModelsDevReference(
             provider_id="anthropic", model_id="claude-sonnet-4-5-20250929"
         ),
+        active=False,
     ),
     anthropic_model(
         model_key="claude-haiku-4-5-20251001",
