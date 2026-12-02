@@ -530,18 +530,22 @@ OPENAI_MODELS: Final[list[Model]] = [
     openai_model(
         model_key="gpt-4-0613",
         manual_release_date=date(2023, 6, 13),
+        active=False,
     ),
     openai_model(
         model_key="gpt-3.5-turbo-0125",
         manual_release_date=date(2024, 1, 25),
+        active=False,
     ),
     openai_model(
         model_key="gpt-4-turbo-2024-04-09",
         manual_release_date=date(2024, 4, 9),
+        active=False,
     ),
     openai_model(
         model_key="gpt-4o-2024-05-13",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="gpt-4o-2024-05-13"),
+        active=False,
     ),
     openai_model(
         model_key="gpt-4o-mini-2024-07-18",
@@ -554,10 +558,12 @@ OPENAI_MODELS: Final[list[Model]] = [
     openai_model(
         model_key="o3-mini-2025-01-31",
         manual_release_date=date(2025, 1, 31),
+        active=False,
     ),
     openai_model(
         model_key="gpt-4.5-preview-2025-02-27",
         manual_release_date=date(2025, 2, 27),
+        active=False,
     ),
     openai_model(
         model_key="gpt-4.1-2025-04-14",
@@ -570,6 +576,7 @@ OPENAI_MODELS: Final[list[Model]] = [
     openai_model(
         model_key="o4-mini-2025-04-16",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="o4-mini"),
+        active=False,
     ),
     openai_model(
         model_key="gpt-5-2025-08-07",
@@ -915,6 +922,7 @@ MOONSHOT_AI_MODELS: Final[list[Model]] = [
         model_key="kimi-k2.5-moonshot-ai",
         provider_model_id="kimi-k2.5",
         manual_release_date=date(2026, 1, 27),
+        active=False,
     ),
     moonshot_ai_model(
         model_key="kimi-k2.6-moonshot-ai",
@@ -1122,26 +1130,32 @@ XAI_MODELS: Final[list[Model]] = [
     xai_model(
         model_key="grok-beta",
         manual_release_date=date(2024, 11, 4),
+        active=False,
     ),
     xai_model(
         model_key="grok-4-0709",
         manual_release_date=date(2025, 7, 9),
+        active=False,
     ),
     xai_model(
         model_key="grok-4-fast-non-reasoning",
         manual_release_date=date(2025, 9, 19),
+        active=False,
     ),
     xai_model(
         model_key="grok-4-fast-reasoning",
         manual_release_date=date(2025, 9, 19),
+        active=False,
     ),
     xai_model(
         model_key="grok-4-1-fast-non-reasoning",
         manual_release_date=date(2025, 11, 17),
+        active=False,
     ),
     xai_model(
         model_key="grok-4-1-fast-reasoning",
         manual_release_date=date(2025, 11, 17),
+        active=False,
     ),
     xai_model(
         model_key="grok-4.20-0309-non-reasoning",
@@ -1190,34 +1204,42 @@ GOOGLE_MODELS: Final[list[Model]] = [
     google_model(
         model_key="gemini-1.5-flash",
         manual_release_date=date(2024, 5, 1),
+        active=False,
     ),
     google_model(
         model_key="gemini-1.5-pro",
         manual_release_date=date(2024, 5, 1),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.0-flash-lite-001",
         manual_release_date=date(2025, 2, 5),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.5-pro-exp-03-25",
         manual_release_date=date(2025, 3, 25),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.5-pro-preview-03-25",
         manual_release_date=date(2025, 4, 4),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.5-flash-preview-04-17",
         manual_release_date=date(2025, 4, 17),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.5-flash",
         models_dev_reference=ModelsDevReference(provider_id="google", model_id="gemini-2.5-flash"),
+        active=False,
     ),
     google_model(
         model_key="gemini-2.5-pro",
         models_dev_reference=ModelsDevReference(provider_id="google", model_id="gemini-2.5-pro"),
+        active=False,
     ),
     google_model(
         model_key="gemini-3-pro-preview",
@@ -1241,6 +1263,7 @@ GOOGLE_MODELS: Final[list[Model]] = [
         models_dev_reference=ModelsDevReference(
             provider_id="google", model_id="gemini-3.1-flash-lite-preview"
         ),
+        active=False,
     ),
     google_model(
         model_key="gemini-3.1-flash-lite",
