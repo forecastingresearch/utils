@@ -2742,6 +2742,48 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
             ],
         },
     ),
+    _model_run(
+        model_run_key="glm-5.4-run-variant-01",
+        slug="glm-5.4-low-web-search",
+        model_key="glm-5.4",
+        options={
+            "reasoning_effort": "low",
+            "tools": [
+                {
+                    "type": "web_search",
+                    "web_search": {"enable": True, "search_engine": "search-prime"},
+                }
+            ],
+        },
+    ),
+    _model_run(
+        model_run_key="glm-5.4-run-variant-02",
+        slug="glm-5.4-high-web-search",
+        model_key="glm-5.4",
+        options={
+            "reasoning_effort": "high",
+            "tools": [
+                {
+                    "type": "web_search",
+                    "web_search": {"enable": True, "search_engine": "search-prime"},
+                }
+            ],
+        },
+    ),
+    _model_run(
+        model_run_key="glm-5.4-run-variant-03",
+        slug="glm-5.4-max-web-search",
+        model_key="glm-5.4",
+        options={
+            "reasoning_effort": "max",
+            "tools": [
+                {
+                    "type": "web_search",
+                    "web_search": {"enable": True, "search_engine": "search-prime"},
+                }
+            ],
+        },
+    ),
 ]
 
 
