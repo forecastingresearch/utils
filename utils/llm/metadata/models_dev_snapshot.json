@@ -392,6 +392,19 @@
           "temperature": true,
           "tool_call": true
         },
+        "gemini-4-neon": {
+          "id": "gemini-4-neon",
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "name": "Gemini 4 Neon",
+          "reasoning": true,
+          "release_date": "2026-11-18",
+          "structured_output": true,
+          "temperature": true,
+          "tool_call": true
+        },
         "gemma-4-31b-it": {
           "id": "gemma-4-31b-it",
           "limit": {
