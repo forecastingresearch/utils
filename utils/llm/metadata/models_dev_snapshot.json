@@ -893,6 +893,20 @@
           "temperature": false,
           "tool_call": true
         },
+        "gpt-6.3-astra": {
+          "id": "gpt-6.3-astra",
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "name": "GPT-6.3 Astra",
+          "reasoning": true,
+          "release_date": "2026-12-11",
+          "structured_output": true,
+          "temperature": false,
+          "tool_call": true
+        },
         "o3": {
           "id": "o3",
           "limit": {
