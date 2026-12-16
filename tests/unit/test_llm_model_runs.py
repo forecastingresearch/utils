@@ -86,6 +86,10 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "deepseek-v3.1-run-variant-01",
     "deepseek-v4-pro-run-variant-01",
     "deepseek-v4-pro-run-variant-02",
+    "deepseek-v4.1-flash-1214-run-variant-01",
+    "deepseek-v4.1-flash-1214-run-variant-02",
+    "deepseek-v4.1-flash-1214-run-variant-03",
+    "deepseek-v4.1-flash-1214-run-variant-04",
     "gemini-1.5-flash-run-variant-01",
     "gemini-1.5-pro-run-variant-01",
     "gemini-2.0-flash-lite-001-run-variant-01",
@@ -563,6 +567,7 @@ def test_model_registry_models_are_grouped_by_provider():
         *model_registry.MOONSHOT_AI_MODELS,
         *model_registry.META_MODELS,
         *model_registry.ZAI_MODELS,
+        *model_registry.DEEPSEEK_MODELS,
         *model_registry.ANTHROPIC_MODELS,
         *model_registry.XAI_MODELS,
         *model_registry.GOOGLE_MODELS,
@@ -572,6 +577,7 @@ def test_model_registry_models_are_grouped_by_provider():
     assert {model.provider.name for model in model_registry.MOONSHOT_AI_MODELS} == {"Moonshot AI"}
     assert {model.provider.name for model in model_registry.META_MODELS} == {"Meta"}
     assert {model.provider.name for model in model_registry.ZAI_MODELS} == {"Z.ai"}
+    assert {model.provider.name for model in model_registry.DEEPSEEK_MODELS} == {"DeepSeek"}
     assert {model.provider.name for model in model_registry.ANTHROPIC_MODELS} == {"Anthropic"}
     assert {model.provider.name for model in model_registry.XAI_MODELS} == {"xAI"}
     assert {model.provider.name for model in model_registry.GOOGLE_MODELS} == {"Google"}
@@ -587,6 +593,7 @@ def test_model_registry_provider_groups_are_sorted_by_release_date():
         model_registry.MOONSHOT_AI_MODELS,
         model_registry.META_MODELS,
         model_registry.ZAI_MODELS,
+        model_registry.DEEPSEEK_MODELS,
         model_registry.ANTHROPIC_MODELS,
         model_registry.XAI_MODELS,
         model_registry.GOOGLE_MODELS,
@@ -1359,6 +1366,7 @@ def test_explicit_model_run_groups_are_grouped_by_provider_and_sorted_by_key():
 
     provider_groups = (
         ("ANTHROPIC_MODEL_RUNS", PROVIDERS["Anthropic"]),
+        ("DEEPSEEK_MODEL_RUNS", PROVIDERS["DeepSeek"]),
         ("GOOGLE_MODEL_RUNS", PROVIDERS["Google"]),
         ("META_MODEL_RUNS", PROVIDERS["Meta"]),
         ("MOONSHOT_AI_MODEL_RUNS", PROVIDERS["Moonshot AI"]),
@@ -1435,6 +1443,7 @@ def _declared_option_names_by_provider() -> dict[str, frozenset[str]]:
         "Together": _keyword_parameter_names(Together(api_key="test").chat.completions.create),
         "xAI": openai_names,
         "Z.ai": moonshot_ai_names,
+        "DeepSeek": moonshot_ai_names,
     }
 
 

@@ -65,11 +65,13 @@ class OpenAICompatibleChatProvider(BaseLLMProvider):
                 content_parts.append(choice.delta.content)
 
         # Only an explicit reason other than `stop` fails the call: `length` is a truncated
-        # answer, and Z.ai also reports `sensitive`, `model_context_window_exceeded` and
-        # `network_error`. A stream with no reason at all still returns its text, as before;
-        # whether Moonshot always sends one has not been checked against the live API.
-        if finish_reason == "network_error":
-            # Z.ai's own failure, not the request's, so the retry loop may try again.
+        # answer, Z.ai also reports `sensitive`, `model_context_window_exceeded` and
+        # `network_error`, and DeepSeek also reports `content_filter`,
+        # `insufficient_system_resource` and `aborted`. A stream with no reason at all still
+        # returns its text, as before; whether Moonshot always sends one has not been checked
+        # against the live API.
+        if finish_reason in ("network_error", "insufficient_system_resource"):
+            # The provider's own failure, not the request's, so the retry loop may try again.
             raise TransientProviderError(
                 f"{self.provider_name} stopped {model_id} with finish_reason={finish_reason!r}; "
                 "the answer is not complete."

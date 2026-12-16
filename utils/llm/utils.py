@@ -36,7 +36,7 @@ class TransientProviderError(RuntimeError):
 # APITimeoutError subclasses APIConnectionError in both SDKs. Each SDK's `_make_status_error` maps
 # 429 to RateLimitError, 409 to ConflictError and other 5xx to InternalServerError; the Anthropic
 # SDK maps 529 overloaded to its own OverloadedError, which is not an InternalServerError. The
-# OpenAI SDK also serves xAI, Z.ai, Moonshot and Meta.
+# OpenAI SDK also serves xAI, Z.ai, Moonshot, Meta and DeepSeek.
 # Both SDKs wrap httpx errors in APIConnectionError only around the initial send; a streamed body
 # is read outside those wrappers, so a timeout or dropped connection mid-stream surfaces as a raw
 # httpx error: a TimeoutException (ReadTimeout), a NetworkError (ReadError) or a
@@ -67,9 +67,10 @@ _TRANSIENT_EXCEPTIONS: tuple[type[BaseException], ...] = (
 # response, not as an HTTP status, so the SDK's status-code ladder cannot name it. The Anthropic
 # SDK raises a plain APIStatusError with `status_code == 200` and the whole event as `body`:
 # `{"type": "error", "error": {"type": "overloaded_error", "message": ...}}`. The OpenAI SDK
-# (also serving xAI, Z.ai, Moonshot and Meta) raises a bare APIError whose `body` is the event's
-# inner error object: `{"type": "server_error", "message": ...}`. Only these error types mean the
-# provider's side failed or throttled us; anything else in that position is the request's fault.
+# (also serving xAI, Z.ai, Moonshot, Meta and DeepSeek) raises a bare APIError whose `body` is the
+# event's inner error object: `{"type": "server_error", "message": ...}`. Only these error types
+# mean the provider's side failed or throttled us; anything else in that position is the request's
+# fault.
 _TRANSIENT_ERROR_BODY_TYPES: frozenset[str] = frozenset(
     {"overloaded_error", "api_error", "rate_limit_error", "server_error"}
 )

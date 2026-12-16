@@ -836,6 +836,7 @@ def _openai_chat_usage_only_chunk():
 
 
 def _openai_compatible_chat_provider_cases():
+    from utils.llm.providers.deepseek import DeepSeekProvider
     from utils.llm.providers.moonshot_ai import MoonshotAIProvider
     from utils.llm.providers.zai import ZAIProvider
 
@@ -848,6 +849,13 @@ def _openai_compatible_chat_provider_cases():
             id="moonshot_ai",
         ),
         pytest.param(ZAIProvider, "glm-5.3", "https://api.z.ai/api/paas/v4", "Z.ai", id="zai"),
+        pytest.param(
+            DeepSeekProvider,
+            "deepseek-flash",
+            "https://api.deepseek.com",
+            "DeepSeek",
+            id="deepseek",
+        ),
     ]
 
 
@@ -943,7 +951,16 @@ def test_openai_compatible_chat_provider_returns_text_when_stream_finishes_norma
 )
 @pytest.mark.parametrize(
     "finish_reason",
-    ["length", "sensitive", "model_context_window_exceeded", "tool_calls", "network_error"],
+    [
+        "length",
+        "sensitive",
+        "model_context_window_exceeded",
+        "tool_calls",
+        "network_error",
+        "content_filter",
+        "insufficient_system_resource",
+        "aborted",
+    ],
 )
 def test_openai_compatible_chat_provider_rejects_stream_that_stops_early(
     provider_class, model_id, base_url, provider_name, finish_reason
@@ -969,16 +986,19 @@ def test_openai_compatible_chat_provider_rejects_stream_that_stops_early(
     "finish_reason, transient",
     [
         ("network_error", True),
+        ("insufficient_system_resource", True),
         ("length", False),
         ("sensitive", False),
         ("model_context_window_exceeded", False),
         ("tool_calls", False),
+        ("content_filter", False),
+        ("aborted", False),
     ],
 )
 def test_openai_compatible_chat_provider_retries_only_a_provider_side_stop(
     provider_class, model_id, base_url, provider_name, finish_reason, transient
 ):
-    """Only Z.ai's `network_error` is worth retrying; a truncated or refused answer is not."""
+    """Only a provider-side stop is worth retrying; a truncated or refused answer is not."""
     from utils.llm.utils import is_transient
 
     with patch("utils.llm.providers.openai_compatible_chat.OpenAI") as mock_openai:
