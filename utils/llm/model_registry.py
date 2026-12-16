@@ -572,6 +572,7 @@ OPENAI_MODELS: Final[list[Model]] = [
     openai_model(
         model_key="o3-2025-04-16",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="o3"),
+        active=False,
     ),
     openai_model(
         model_key="o4-mini-2025-04-16",
@@ -581,14 +582,17 @@ OPENAI_MODELS: Final[list[Model]] = [
     openai_model(
         model_key="gpt-5-2025-08-07",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="gpt-5"),
+        active=False,
     ),
     openai_model(
         model_key="gpt-5-mini-2025-08-07",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="gpt-5-mini"),
+        active=False,
     ),
     openai_model(
         model_key="gpt-5-nano-2025-08-07",
         models_dev_reference=ModelsDevReference(provider_id="openai", model_id="gpt-5-nano"),
+        active=False,
     ),
     openai_model(
         model_key="gpt-5.1-2025-11-13",
@@ -1296,6 +1300,7 @@ GOOGLE_MODELS: Final[list[Model]] = [
     google_model(
         model_key="gemini-4-argon",
         models_dev_reference=ModelsDevReference(provider_id="google", model_id="gemini-4-argon"),
+        active=False,
     ),
     google_model(
         model_key="gemini-4-carbon",
