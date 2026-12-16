@@ -22,5 +22,6 @@ PROVIDERS: Final[dict[str, Provider]] = {
     "Moonshot AI": Provider(name="Moonshot AI", key_name="moonshot_ai"),
     "xAI": Provider(name="xAI", key_name="xai"),
     "Z.ai": Provider(name="Z.ai", key_name="zai"),
+    "DeepSeek": Provider(name="DeepSeek", key_name="deepseek"),
     "Together": Provider(name="Together", key_name="together"),
 }

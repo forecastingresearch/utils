@@ -836,6 +836,50 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
 ]
 
 
+DEEPSEEK_MODEL_RUNS: list[ModelRun] = [
+    _model_run(
+        model_run_key="deepseek-v4.1-flash-1214-run-variant-01",
+        slug="deepseek-v4.1-flash-1214-none-web-search-384k",
+        model_key="deepseek-v4.1-flash-1214",
+        options={
+            "reasoning_effort": "none",
+            "max_tokens": 393216,
+            "tools": [{"type": "deepseek_web_search"}, {"type": "deepseek_read_url"}],
+        },
+    ),
+    _model_run(
+        model_run_key="deepseek-v4.1-flash-1214-run-variant-02",
+        slug="deepseek-v4.1-flash-1214-low-web-search-384k",
+        model_key="deepseek-v4.1-flash-1214",
+        options={
+            "reasoning_effort": "low",
+            "max_tokens": 393216,
+            "tools": [{"type": "deepseek_web_search"}, {"type": "deepseek_read_url"}],
+        },
+    ),
+    _model_run(
+        model_run_key="deepseek-v4.1-flash-1214-run-variant-03",
+        slug="deepseek-v4.1-flash-1214-high-web-search-384k",
+        model_key="deepseek-v4.1-flash-1214",
+        options={
+            "reasoning_effort": "high",
+            "max_tokens": 393216,
+            "tools": [{"type": "deepseek_web_search"}, {"type": "deepseek_read_url"}],
+        },
+    ),
+    _model_run(
+        model_run_key="deepseek-v4.1-flash-1214-run-variant-04",
+        slug="deepseek-v4.1-flash-1214-max-web-search-384k",
+        model_key="deepseek-v4.1-flash-1214",
+        options={
+            "reasoning_effort": "max",
+            "max_tokens": 393216,
+            "tools": [{"type": "deepseek_web_search"}, {"type": "deepseek_read_url"}],
+        },
+    ),
+]
+
+
 GOOGLE_MODEL_RUNS: list[ModelRun] = [
     _model_run(
         model_run_key="gemini-1.5-flash-run-variant-01",
@@ -2799,6 +2843,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
 MODEL_RUNS: list[ModelRun] = create_model_runs_list(
     [
         *ANTHROPIC_MODEL_RUNS,
+        *DEEPSEEK_MODEL_RUNS,
         *GOOGLE_MODEL_RUNS,
         *META_MODEL_RUNS,
         *MOONSHOT_AI_MODEL_RUNS,

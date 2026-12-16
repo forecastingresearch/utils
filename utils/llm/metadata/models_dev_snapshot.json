@@ -204,6 +204,19 @@
     "deepseek": {
       "id": "deepseek",
       "models": {
+        "deepseek-flash": {
+          "id": "deepseek-flash",
+          "limit": {
+            "context": 1048576,
+            "output": 393216
+          },
+          "name": "DeepSeek V4.1 Flash 1214",
+          "reasoning": true,
+          "release_date": "2026-12-14",
+          "structured_output": true,
+          "temperature": true,
+          "tool_call": true
+        },
         "deepseek-v4-pro": {
           "id": "deepseek-v4-pro",
           "limit": {

@@ -3,6 +3,7 @@
 from ..utils import get_response_with_retry  # noqa: F401
 from .anthropic import AnthropicProvider  # noqa: F401
 from .base import BaseLLMProvider  # noqa: F401
+from .deepseek import DeepSeekProvider  # noqa: F401
 from .google import GoogleProvider  # noqa: F401
 from .moonshot_ai import MoonshotAIProvider  # noqa: F401
 from .openai import OpenAIProvider  # noqa: F401
@@ -13,6 +14,7 @@ from .zai import ZAIProvider  # noqa: F401
 __all__ = [
     "AnthropicProvider",
     "BaseLLMProvider",
+    "DeepSeekProvider",
     "GoogleProvider",
     "MoonshotAIProvider",
     "OpenAIProvider",
