@@ -6,14 +6,16 @@ from typing import Any, Dict
 
 import openai
 
+from ..traces import Attempt
 from .base import BaseLLMProvider
-from .openai import raise_unless_completed
+from .openai import raise_unless_completed, response_payload
 
 
 class XAIProvider(BaseLLMProvider):
     """LLM provider that wraps calls to the xAI Responses API."""
 
     retry_message = "xAI API request failed."
+    sdk_package = "openai"
 
     def __init__(self, *, api_key: str | None = None, default_wait_time: int | None = None) -> None:
         """Instantiate the xAI client using the provided API key.
@@ -36,7 +38,9 @@ class XAIProvider(BaseLLMProvider):
             base_url="https://api.x.ai/v1",
         )
 
-    def _call_model(self, *, model_id: str, prompt: str, options: dict[str, Any]) -> str:
+    def _call_model(
+        self, *, model_id: str, prompt: str, options: dict[str, Any], attempt: Attempt
+    ) -> str:
         request_payload: Dict[str, Any] = {
             **options,
             "model": model_id,
@@ -44,6 +48,7 @@ class XAIProvider(BaseLLMProvider):
         }
 
         response = self._xai_client.responses.create(**request_payload)
+        attempt.record_payload(response_payload, response)
 
         raise_unless_completed(response, provider_name="xAI", model_id=model_id)
 

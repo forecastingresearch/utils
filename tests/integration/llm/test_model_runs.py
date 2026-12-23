@@ -54,3 +54,14 @@ def _selected_model_run_keys() -> tuple[str, ...]:
 def test_model_run_live_call(model_run: model_runs.ModelRun):
     """A shared model run should be callable with its declared provider options."""
     assert_capital_of_france(model_run.get_response)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "model_run",
+    model_runs.select_model_runs(_selected_model_run_keys()),
+    ids=lambda run: run.slug,
+)
+def test_model_run_live_traced_call(model_run: model_runs.ModelRun):
+    """The provider should also accept the run's trace options."""
+    assert_capital_of_france(lambda prompt: model_run.get_response_with_trace(prompt).text)

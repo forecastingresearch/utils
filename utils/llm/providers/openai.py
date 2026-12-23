@@ -4,14 +4,24 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+# The SDK imports these two on first use. When threads first use both at the same moment, the
+# imports deadlock and the calls fail, so they are imported up front.
+import openai.resources.chat  # noqa: F401
+import openai.resources.responses  # noqa: F401
 from openai import OpenAI  # type: ignore[import]
 
+from ..traces import Attempt, as_sent
 from ..utils import TransientProviderError
 from .base import BaseLLMProvider
 
 # Error codes on a `failed` Responses API response that the provider's side caused, so the same
 # request can succeed later. Every other code (for example `invalid_prompt`) is the request's fault.
 _TRANSIENT_RESPONSE_ERROR_CODES = frozenset({"server_error", "rate_limit_exceeded"})
+
+# Request fields that identify the caller and that the Responses API repeats in its response.
+# Callers may load them from a secret store, so they must not reach a stored payload. `metadata`
+# is also repeated but is kept, because xAI returns its own `system_fingerprint` there.
+_CALLER_IDENTITY_FIELDS = frozenset({"safety_identifier", "user", "prompt_cache_key"})
 
 
 def raise_unless_completed(response: Any, *, provider_name: str, model_id: str) -> None:
@@ -42,10 +52,19 @@ def raise_unless_completed(response: Any, *, provider_name: str, model_id: str) 
     raise RuntimeError(status_text)
 
 
+def response_payload(response: Any) -> dict[str, Any]:
+    """Return a Responses API response as a JSON-ready dict without the caller's identifiers."""
+    if not hasattr(response, "model_dump"):
+        return {"body": response}  # Not a response object, such as an HTML error page.
+    payload = as_sent(response)
+    return {key: value for key, value in payload.items() if key not in _CALLER_IDENTITY_FIELDS}
+
+
 class OpenAIProvider(BaseLLMProvider):
     """LLM provider that wraps the OpenAI Responses API."""
 
     retry_message = "OpenAI API request failed."
+    sdk_package = "openai"
 
     def __init__(self, *, api_key: str | None = None, default_wait_time: int | None = None) -> None:
         """Instantiate the OpenAI client using the provided API key.
@@ -69,7 +88,9 @@ class OpenAIProvider(BaseLLMProvider):
         """Return the OpenAI SDK client for this provider's API."""
         return OpenAI(api_key=api_key)
 
-    def _call_model(self, *, model_id: str, prompt: str, options: dict[str, Any]) -> str:
+    def _call_model(
+        self, *, model_id: str, prompt: str, options: dict[str, Any], attempt: Attempt
+    ) -> str:
         request_payload: Dict[str, Any] = {
             **options,
             "model": model_id,
@@ -77,6 +98,7 @@ class OpenAIProvider(BaseLLMProvider):
         }
 
         response = self._openai_client.responses.create(**request_payload)
+        attempt.record_payload(response_payload, response)
 
         raise_unless_completed(response, provider_name="OpenAI", model_id=model_id)
 
