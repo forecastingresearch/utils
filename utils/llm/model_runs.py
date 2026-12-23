@@ -269,6 +269,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 64000,
             "output_config": {"effort": "medium"},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-5"}],
             "betas": ["server-side-fallback-2026-06-01"],
             "tools": [
@@ -290,6 +291,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 64000,
             "output_config": {"effort": "low"},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-5"}],
             "betas": ["server-side-fallback-2026-06-01"],
             "tools": [
@@ -305,6 +307,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-5"}],
             "betas": ["server-side-fallback-2026-07-01"],
             "tools": [
@@ -320,6 +323,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-4-8"}],
             "betas": ["server-side-fallback-2026-06-01"],
             "tools": [
@@ -345,6 +349,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "max"},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-4-8"}],
             "betas": ["server-side-fallback-2026-06-01"],
             "tools": [
@@ -382,6 +387,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {
                     "type": "web_search_20260318",
@@ -401,6 +407,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "low"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -414,6 +421,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "medium"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -427,6 +435,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "xhigh"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -440,6 +449,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "max"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -574,6 +584,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {
                     "type": "web_search_20260318",
@@ -593,6 +604,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "low"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -606,6 +618,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "medium"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -619,6 +632,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "xhigh"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -632,6 +646,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "max"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -708,6 +723,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {
                     "type": "web_search_20260318",
@@ -727,6 +743,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "low"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -740,6 +757,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "medium"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -753,6 +771,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "xhigh"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -775,6 +794,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "low"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -788,6 +808,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "medium"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -801,6 +822,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -814,6 +836,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "xhigh"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
@@ -827,6 +850,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         options={
             "max_tokens": 128000,
             "output_config": {"effort": "max"},
+            "thinking": {"type": "adaptive"},
             "tools": [
                 {"type": "web_search_20260318", "name": "web_search"},
                 {"type": "web_fetch_20260318", "name": "web_fetch"},

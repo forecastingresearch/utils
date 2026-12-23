@@ -864,6 +864,7 @@ def test_claude_fable_variants_use_effort_fallbacks_and_web_search():
     shared = {
         "max_tokens": 128000,
         "fallbacks": [{"model": "claude-opus-4-8"}],
+        "thinking": {"type": "adaptive"},
         "betas": ["server-side-fallback-2026-06-01"],
         "tools": [
             {"type": "web_search_20260318", "name": "web_search"},
@@ -910,6 +911,7 @@ def test_claude_fable_5_1_variant_uses_medium_effort_opus_5_fallback_and_web_sea
     assert medium.options == {
         "max_tokens": 64000,
         "output_config": {"effort": "medium"},
+        "thinking": {"type": "adaptive"},
         "fallbacks": [{"model": "claude-opus-5"}],
         "betas": ["server-side-fallback-2026-06-01"],
         "tools": [
@@ -1852,6 +1854,7 @@ def test_claude_fable_5_1_variants_sweep_effort_with_fallback_search_and_fetch()
         assert run.options == {
             "max_tokens": max_tokens,
             "output_config": {"effort": effort},
+            "thinking": {"type": "adaptive"},
             "fallbacks": [{"model": "claude-opus-5"}],
             "betas": ["server-side-fallback-2026-06-01"],
             "tools": [
