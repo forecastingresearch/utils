@@ -23,6 +23,7 @@ from .artificial_analysis_model_runs import create_artificial_analysis_model_run
 from .lab_registry import Lab
 from .metadata.artificial_analysis import load_artificial_analysis_snapshot
 from .provider_registry import Provider
+from .traces import ResponseWithTrace
 
 logger = logging.getLogger(__name__)
 AA_MODEL_RUN_KEY_SUFFIX_PATTERN = re.compile(r"^aa-run-variant-[0-9]{2}$")
@@ -46,6 +47,9 @@ class ModelRun:
     # Stable Artificial Analysis snapshot ID when this run is backed by AA metadata.
     # None means the run is declared only in this registry.
     artificial_analysis_id: str | None = None
+    # What `get_response_with_trace` adds to `options` so that the provider returns more data. It
+    # is not part of the run's identity, so it can change without a new `model_run_key`.
+    trace_options: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Validate model-run metadata."""
@@ -110,20 +114,50 @@ class ModelRun:
 
     def get_response(self, prompt: str, **kwargs: Any) -> str:
         """Request a response from the configured provider and model."""
-        merged_options = deepcopy(self.options)
-        merged_options.update(deepcopy(kwargs))
-        logger.info(
-            "Requesting LLM response provider=%s provider_model_id=%s options=%s",
-            self.provider.name,
-            self.provider_model_id,
-            merged_options,
-        )
         return model_registry.get_response(
             provider=self.provider,
             model_id=self.provider_model_id,
             prompt=prompt,
-            options=merged_options,
+            options=self._request_options(kwargs),
         )
+
+    def get_response_with_trace(
+        self, prompt: str, *, use_trace_options: bool = True
+    ) -> ResponseWithTrace:
+        """Request a response like `get_response`, and return it with a trace of the call.
+
+        It takes no option overrides, so a trace always shows what this run declares.
+
+        Args:
+            prompt: The prompt to send.
+            use_trace_options: Whether to also send `trace_options`. Without them, the request is
+                the same as `get_response` sends.
+
+        Raises:
+            TracedCallError: If the call fails. It holds the trace and chunks, and the provider's
+                error is its `__cause__`.
+        """
+        return model_registry.get_response_with_trace(
+            provider=self.provider,
+            model_id=self.provider_model_id,
+            prompt=prompt,
+            options=self._request_options({}),
+            trace_options=self.trace_options if use_trace_options else {},
+            model_run_key=self.model_run_key,
+        )
+
+    def _request_options(self, overrides: dict[str, Any]) -> dict[str, Any]:
+        """Return this run's options with `overrides` applied, and log the request."""
+        options = deepcopy(self.options)
+        options.update(deepcopy(overrides))
+        # Names only: a value can identify the caller, such as OpenAI's `safety_identifier`.
+        logger.info(
+            "Requesting LLM response provider=%s provider_model_id=%s option_names=%s",
+            self.provider.name,
+            self.provider_model_id,
+            sorted(options),
+        )
+        return options
 
 
 def _model_run_options_fingerprint(model_key: str, options: dict[str, Any]) -> str:
@@ -179,6 +213,7 @@ def _model_run(
     model_key: str,
     options: dict[str, Any] | None = None,
     artificial_analysis_id: str | None = None,
+    trace_options: dict[str, Any] | None = None,
 ) -> ModelRun:
     """Create a model run from a canonical model key."""
     try:
@@ -192,6 +227,7 @@ def _model_run(
         model=model,
         options=deepcopy(options) if options is not None else {},
         artificial_analysis_id=artificial_analysis_id,
+        trace_options=deepcopy(trace_options) if trace_options is not None else {},
     )
 
 
@@ -283,6 +319,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-fable-5-1-run-variant-02",
@@ -299,6 +336,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-fable-5-2-run-variant-01",
@@ -315,6 +353,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-fable-5-run-variant-01",
@@ -341,6 +380,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-fable-5-run-variant-02",
@@ -367,6 +407,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-haiku-4-5-20251001-run-variant-01",
@@ -399,6 +440,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-haiku-5-5-run-variant-02",
@@ -413,6 +455,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-haiku-5-5-run-variant-03",
@@ -427,6 +470,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-haiku-5-5-run-variant-04",
@@ -441,6 +485,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-haiku-5-5-run-variant-05",
@@ -455,6 +500,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-1-20250805-run-variant-01",
@@ -524,6 +570,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
             "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-7-run-variant-04",
@@ -541,6 +588,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-8-run-variant-01",
@@ -571,6 +619,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
             "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-8-run-variant-04",
@@ -587,6 +636,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-8-run-variant-05",
@@ -601,6 +651,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-5-run-variant-01",
@@ -621,6 +672,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-5-run-variant-02",
@@ -635,6 +687,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-5-run-variant-03",
@@ -649,6 +702,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-5-run-variant-04",
@@ -663,6 +717,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-5-run-variant-05",
@@ -677,6 +732,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-opus-5-run-variant-01",
@@ -701,6 +757,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-4-20250514-run-variant-01",
@@ -750,6 +807,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
             "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-5-run-variant-01",
@@ -770,6 +828,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-5-run-variant-02",
@@ -784,6 +843,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-5-run-variant-03",
@@ -798,6 +858,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-5-run-variant-04",
@@ -812,6 +873,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-01",
@@ -822,6 +884,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
             "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-02",
@@ -836,6 +899,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-03",
@@ -850,6 +914,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-04",
@@ -864,6 +929,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-05",
@@ -878,6 +944,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
     _model_run(
         model_run_key="claude-sonnet-5-run-variant-06",
@@ -892,6 +959,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+        trace_options={"thinking": {"display": "summarized"}},
     ),
 ]
 
@@ -1040,6 +1108,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "automatic_function_calling": {"disable": True},
             "thinking_config": {"thinking_level": "high"},
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3-pro-preview-run-variant-01",
@@ -1071,12 +1140,14 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "automatic_function_calling": {"disable": True},
             "thinking_config": {"thinking_level": "minimal"},
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.1-flash-lite-run-variant-02",
         slug="gemini-3.1-flash-lite-defaults",
         model_key="gemini-3.1-flash-lite",
         options={"thinking_config": {"thinking_level": "minimal"}},
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.1-pro-preview-run-variant-01",
@@ -1088,6 +1159,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "automatic_function_calling": {"disable": True},
             "thinking_config": {"thinking_level": "high"},
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.1-pro-preview-run-variant-02",
@@ -1096,6 +1168,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
         options={
             "thinking_config": {"thinking_level": "high"},
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.1-pro-preview-run-variant-03",
@@ -1105,6 +1178,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "thinking_config": {"thinking_level": "high"},
             "tools": [{"googleSearch": {}}],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     # This run uses Google's default thinking level, `high`, which today makes it the same as
     # `gemini-3.1-pro-preview-run-variant-02`. The default is not written out here because the
@@ -1115,6 +1189,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
         slug="gemini-3.1-pro-preview-defaults",
         model_key="gemini-3.1-pro-preview",
         options={},
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.5-flash-run-variant-01",
@@ -1153,6 +1228,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
                 {"codeExecution": {}},
             ],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.6-flash-run-variant-02",
@@ -1166,6 +1242,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
                 {"codeExecution": {}},
             ],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.7-flash-run-variant-01",
@@ -1191,6 +1268,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
                 {"urlContext": {}},
             ],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.8-flash-run-variant-02",
@@ -1200,6 +1278,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "thinking_config": {"thinking_level": "low"},
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-3.8-flash-run-variant-03",
@@ -1209,6 +1288,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "thinking_config": {"thinking_level": "medium"},
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-argon-run-variant-01",
@@ -1258,6 +1338,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 32768,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-carbon-run-variant-02",
@@ -1268,6 +1349,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 32768,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-hydrogen-run-variant-01",
@@ -1278,6 +1360,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 65536,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-hydrogen-run-variant-02",
@@ -1288,6 +1371,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 65536,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-neon-run-variant-01",
@@ -1298,6 +1382,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 65536,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
     _model_run(
         model_run_key="gemini-4-neon-run-variant-02",
@@ -1308,6 +1393,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}, {"urlContext": {}}],
             "max_output_tokens": 65536,
         },
+        trace_options={"thinking_config": {"include_thoughts": True}},
     ),
 ]
 
@@ -1322,6 +1408,7 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 524288,
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-spark-1.3-run-variant-01",
@@ -1331,24 +1418,28 @@ META_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "max"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-spark-1.3-run-variant-02",
         slug="muse-spark-1.3-low-web-search",
         model_key="muse-spark-1.3",
         options={"reasoning": {"effort": "low"}, "tools": [{"type": "web_search"}]},
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-spark-1.3-run-variant-03",
         slug="muse-spark-1.3-medium-web-search",
         model_key="muse-spark-1.3",
         options={"reasoning": {"effort": "medium"}, "tools": [{"type": "web_search"}]},
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-spark-1.3-run-variant-04",
         slug="muse-spark-1.3-high-web-search",
         model_key="muse-spark-1.3",
         options={"reasoning": {"effort": "high"}, "tools": [{"type": "web_search"}]},
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-wonder-1.0-run-variant-01",
@@ -1359,6 +1450,7 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 131072,
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-wonder-1.0-run-variant-02",
@@ -1369,6 +1461,7 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 131072,
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-wonder-1.0-run-variant-03",
@@ -1379,6 +1472,7 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 131072,
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
     _model_run(
         model_run_key="muse-wonder-1.0-run-variant-04",
@@ -1389,6 +1483,7 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 131072,
         },
+        trace_options={"reasoning": {"summary": "auto"}, "include": ["web_search_call.results"]},
     ),
 ]
 
@@ -1469,6 +1564,7 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         slug="gpt-4.1-2025-04-14",
         model_key="gpt-4.1-2025-04-14",
         options={"temperature": 0},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-4.5-preview-2025-02-27-run-variant-01",
@@ -1487,6 +1583,7 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         slug="gpt-4o-2024-11-20",
         model_key="gpt-4o-2024-11-20",
         options={"temperature": 0},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-4o-2024-11-20-run-variant-02",
@@ -1496,12 +1593,21 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "temperature": 0,
             "tools": [{"type": "web_search_preview"}],
         },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-4o-mini-2024-07-18-run-variant-01",
         slug="gpt-4o-mini-2024-07-18",
         model_key="gpt-4o-mini-2024-07-18",
         options={"temperature": 0},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-5-2025-08-07-run-variant-01",
@@ -1529,24 +1635,28 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         slug="gpt-5.1-2025-11-13",
         model_key="gpt-5.1-2025-11-13",
         options={"reasoning": {"effort": "none"}},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-5.2-2025-12-11-run-variant-01",
         slug="gpt-5.2-2025-12-11",
         model_key="gpt-5.2-2025-12-11",
         options={"reasoning": {"effort": "none"}},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-5.4-2026-03-05-run-variant-01",
         slug="gpt-5.4-2026-03-05",
         model_key="gpt-5.4-2026-03-05",
         options={"reasoning": {"effort": "none"}},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-5.4-2026-03-05-run-variant-02",
         slug="gpt-5.4-2026-03-05-high",
         model_key="gpt-5.4-2026-03-05",
         options={"reasoning": {"effort": "high"}},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="gpt-5.4-2026-03-05-run-variant-03",
@@ -1556,18 +1666,24 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "high"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.4-mini-2026-03-17-run-variant-01",
         slug="gpt-5.4-mini-2026-03-17",
         model_key="gpt-5.4-mini-2026-03-17",
         options={"reasoning": {"effort": "none"}},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     _model_run(
         model_run_key="gpt-5.4-nano-2026-03-17-run-variant-01",
         slug="gpt-5.4-nano-2026-03-17",
         model_key="gpt-5.4-nano-2026-03-17",
         options={"reasoning": {"effort": "none"}},
+        trace_options={"top_logprobs": 20, "include": ["message.output_text.logprobs"]},
     ),
     # This run uses OpenAI's default reasoning effort, `medium`, which today makes it the same as
     # `gpt-5.5-2026-04-23-run-variant-02`. The default is not written out here because the registry
@@ -1577,18 +1693,21 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         model_run_key="gpt-5.5-2026-04-23-run-variant-01",
         slug="gpt-5.5-2026-04-23",
         model_key="gpt-5.5-2026-04-23",
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="gpt-5.5-2026-04-23-run-variant-02",
         slug="gpt-5.5-2026-04-23-medium",
         model_key="gpt-5.5-2026-04-23",
         options={"reasoning": {"effort": "medium"}},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="gpt-5.5-2026-04-23-run-variant-03",
         slug="gpt-5.5-2026-04-23-high",
         model_key="gpt-5.5-2026-04-23",
         options={"reasoning": {"effort": "high"}},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="gpt-5.5-2026-04-23-run-variant-04",
@@ -1597,6 +1716,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1607,6 +1730,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-luna-run-variant-02",
@@ -1615,6 +1746,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1625,6 +1760,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-luna-run-variant-04",
@@ -1633,6 +1772,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1643,6 +1786,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-luna-run-variant-06",
@@ -1651,6 +1798,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1670,6 +1821,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
                     "type": "code_interpreter",
                     "container": {"type": "auto", "memory_limit": "4g"},
                 },
+            ],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": [
+                "web_search_call.action.sources",
+                "web_search_call.results",
+                "code_interpreter_call.outputs",
             ],
         },
     ),
@@ -1694,6 +1853,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             ],
             "max_output_tokens": 128000,
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": [
+                "web_search_call.action.sources",
+                "web_search_call.results",
+                "code_interpreter_call.outputs",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-sol-run-variant-03",
@@ -1717,6 +1884,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             ],
             "max_output_tokens": 128000,
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": [
+                "web_search_call.action.sources",
+                "web_search_call.results",
+                "code_interpreter_call.outputs",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-sol-run-variant-04",
@@ -1739,6 +1914,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             ],
             "max_output_tokens": 128000,
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": [
+                "web_search_call.action.sources",
+                "web_search_call.results",
+                "code_interpreter_call.outputs",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-sol-run-variant-05",
@@ -1747,6 +1930,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
         },
     ),
     _model_run(
@@ -1757,6 +1948,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-sol-run-variant-07",
@@ -1765,6 +1960,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1775,6 +1974,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-sol-run-variant-09",
@@ -1783,6 +1986,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1793,6 +2000,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-terra-run-variant-02",
@@ -1801,6 +2016,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1811,6 +2030,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-terra-run-variant-04",
@@ -1819,6 +2042,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1829,6 +2056,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-terra-run-variant-06",
@@ -1837,6 +2068,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1847,6 +2082,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "low"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-terra-run-variant-08",
@@ -1856,6 +2095,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-5.6-terra-run-variant-09",
@@ -1864,6 +2107,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1881,6 +2128,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-astra-run-variant-02",
@@ -1889,6 +2140,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1899,6 +2154,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-astra-run-variant-04",
@@ -1907,6 +2166,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1917,6 +2180,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-astra-run-variant-06",
@@ -1925,6 +2192,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1935,6 +2206,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-astra-run-variant-08",
@@ -1943,6 +2218,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1953,6 +2232,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-astra-run-variant-10",
@@ -1961,6 +2244,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1978,6 +2265,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-02",
@@ -1986,6 +2277,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -1996,6 +2291,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-04",
@@ -2004,6 +2303,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2014,6 +2317,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-06",
@@ -2022,6 +2329,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
         },
     ),
     _model_run(
@@ -2032,6 +2347,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "low"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-08",
@@ -2040,6 +2359,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "medium"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2050,6 +2373,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "high"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-10",
@@ -2059,6 +2386,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-luna-run-variant-11",
@@ -2067,6 +2398,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2084,6 +2419,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-sol-run-variant-02",
@@ -2092,6 +2431,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
         },
     ),
     _model_run(
@@ -2102,6 +2449,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-sol-run-variant-04",
@@ -2110,6 +2461,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2120,6 +2475,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6-sol-run-variant-06",
@@ -2128,6 +2487,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2145,6 +2508,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
                 },
             ],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-sol-run-variant-02",
@@ -2153,6 +2520,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2163,6 +2534,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-sol-run-variant-04",
@@ -2171,6 +2546,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2181,6 +2560,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "low"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-sol-run-variant-06",
@@ -2189,6 +2572,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "medium"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2199,6 +2586,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "high"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-sol-run-variant-08",
@@ -2207,6 +2598,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2217,6 +2612,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "pro", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-sol-run-variant-10",
@@ -2225,6 +2624,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "pro", "effort": "max"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2235,6 +2638,14 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "none"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "top_logprobs": 20,
+            "include": [
+                "message.output_text.logprobs",
+                "web_search_call.action.sources",
+                "web_search_call.results",
+            ],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-terra-run-variant-02",
@@ -2243,6 +2654,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "low"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2253,6 +2668,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-terra-run-variant-04",
@@ -2261,6 +2680,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "high"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2271,6 +2694,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "xhigh"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-terra-run-variant-06",
@@ -2280,12 +2707,17 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "max"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.1-terra-run-variant-07",
         slug="gpt-6.1-terra-standard-low",
         model_key="gpt-6.1-terra",
         options={"reasoning": {"mode": "standard", "effort": "low"}},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="gpt-6.2-astra-run-variant-01",
@@ -2294,6 +2726,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2304,6 +2740,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
         },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
+        },
     ),
     _model_run(
         model_run_key="gpt-6.3-astra-run-variant-01",
@@ -2312,6 +2752,10 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"mode": "standard", "effort": "medium"},
             "tools": [{"type": "web_search"}],
+        },
+        trace_options={
+            "reasoning": {"summary": "auto"},
+            "include": ["web_search_call.action.sources", "web_search_call.results"],
         },
     ),
     _model_run(
@@ -2638,18 +3082,21 @@ XAI_MODEL_RUNS: list[ModelRun] = [
         slug="grok-4.20-0309-non-reasoning",
         model_key="grok-4.20-0309-non-reasoning",
         options={"temperature": 0},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.20-0309-non-reasoning-run-variant-02",
         slug="grok-4.20-0309-non-reasoning-defaults",
         model_key="grok-4.20-0309-non-reasoning",
         options={},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.20-0309-reasoning-run-variant-01",
         slug="grok-4.20-0309-reasoning",
         model_key="grok-4.20-0309-reasoning",
         options={"temperature": 0},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.20-0309-reasoning-run-variant-02",
@@ -2658,12 +3105,14 @@ XAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.20-0309-reasoning-run-variant-03",
         slug="grok-4.20-0309-reasoning-defaults",
         model_key="grok-4.20-0309-reasoning",
         options={},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.20-beta-0309-non-reasoning-run-variant-01",
@@ -2682,6 +3131,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
         slug="grok-4.3",
         model_key="grok-4.3",
         options={"temperature": 0, "reasoning": {"effort": "low"}},
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.3-run-variant-02",
@@ -2691,6 +3141,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "high"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.3-run-variant-03",
@@ -2699,6 +3150,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
         options={
             "reasoning": {"effort": "high"},
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.5-run-variant-01",
@@ -2708,6 +3160,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "medium"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.5-run-variant-02",
@@ -2717,6 +3170,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "high"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.6-run-variant-01",
@@ -2726,6 +3180,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "xhigh"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.7-run-variant-01",
@@ -2735,6 +3190,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "xhigh"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.7-run-variant-02",
@@ -2744,6 +3200,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "low"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.7-run-variant-03",
@@ -2753,6 +3210,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "medium"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-4.7-run-variant-04",
@@ -2762,6 +3220,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
             "reasoning": {"effort": "high"},
             "tools": [{"type": "web_search"}, {"type": "x_search"}],
         },
+        trace_options={"reasoning": {"summary": "auto"}},
     ),
     _model_run(
         model_run_key="grok-beta-run-variant-01",
@@ -2786,6 +3245,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-flash-run-variant-02",
@@ -2800,6 +3260,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-flash-run-variant-03",
@@ -2814,6 +3275,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-flashx-run-variant-01",
@@ -2828,6 +3290,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-run-variant-01",
@@ -2842,6 +3305,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-run-variant-02",
@@ -2856,6 +3320,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.3-run-variant-03",
@@ -2870,6 +3335,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.4-run-variant-01",
@@ -2884,6 +3350,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.4-run-variant-02",
@@ -2898,6 +3365,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
     _model_run(
         model_run_key="glm-5.4-run-variant-03",
@@ -2912,6 +3380,7 @@ ZAI_MODEL_RUNS: list[ModelRun] = [
                 }
             ],
         },
+        trace_options={"tools": [{"type": "web_search", "web_search": {"search_result": True}}]},
     ),
 ]
 

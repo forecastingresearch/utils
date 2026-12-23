@@ -1463,7 +1463,7 @@ def test_declared_model_run_options_are_provider_parameters():
         run.model_run_key: sorted(invalid_keys)
         for run in model_runs.MODEL_RUNS
         if (
-            invalid_keys := set(run.options)
+            invalid_keys := (set(run.options) | set(run.trace_options))
             - option_names_by_provider[run.provider.name]
             - ROUTE_OWNED_PROVIDER_OPTION_KEYS
         )

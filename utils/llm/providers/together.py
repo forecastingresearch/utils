@@ -6,6 +6,7 @@ from typing import Any, Dict, Final, Iterable, Union
 
 from together import Together  # type: ignore[import]
 
+from ..traces import Attempt
 from .base import BaseLLMProvider
 
 TOGETHER_REQUEST_TIMEOUT_SECONDS: Final[int] = 180
@@ -29,9 +30,13 @@ def _flatten_content(content: Any) -> str:
 
 
 class TogetherProvider(BaseLLMProvider):
-    """LLM provider that wraps the Together AI chat completion API."""
+    """LLM provider that wraps the Together AI chat completion API.
+
+    Every Together model is retired, so its responses are not recorded for traces.
+    """
 
     retry_message = "Together AI API request failed."
+    sdk_package = "together"
 
     def __init__(self, *, api_key: str | None = None, default_wait_time: int | None = None) -> None:
         """Instantiate the Together AI client using the provided API key.
@@ -54,7 +59,9 @@ class TogetherProvider(BaseLLMProvider):
             timeout=TOGETHER_REQUEST_TIMEOUT_SECONDS,
         )
 
-    def _call_model(self, *, model_id: str, prompt: str, options: dict[str, Any]) -> str:
+    def _call_model(
+        self, *, model_id: str, prompt: str, options: dict[str, Any], attempt: Attempt
+    ) -> str:
         request_payload: Dict[str, Any] = {
             **options,
             "model": model_id,

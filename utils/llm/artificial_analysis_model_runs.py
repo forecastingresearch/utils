@@ -26,6 +26,7 @@ ARTIFICIAL_ANALYSIS_MODEL_RUN_DECLARATIONS: tuple[dict[str, Any], ...] = (
             "output_config": {"effort": "max"},
             "thinking": {"type": "adaptive"},
         },
+        "trace_options": {"thinking": {"display": "summarized"}},
         "artificial_analysis_id": "e9a09db3-8fd6-41dd-ba2f-20e0a2bff7f2",
     },
 )
