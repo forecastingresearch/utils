@@ -372,13 +372,13 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_run_key="claude-haiku-4-5-20251001-run-variant-01",
         slug="claude-haiku-4-5-20251001-1024",
         model_key="claude-haiku-4-5-20251001",
-        options={"max_tokens": 1024, "temperature": 0},
+        options={"max_tokens": 1024, "temperature": 0, "thinking": {"type": "disabled"}},
     ),
     _model_run(
         model_run_key="claude-haiku-4-5-20251001-run-variant-02",
         slug="claude-haiku-4-5-20251001-4096",
         model_key="claude-haiku-4-5-20251001",
-        options={"max_tokens": 4096},
+        options={"max_tokens": 4096, "thinking": {"type": "disabled"}},
     ),
     _model_run(
         model_run_key="claude-haiku-5-5-run-variant-01",
@@ -472,31 +472,48 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_run_key="claude-opus-4-5-20251101-run-variant-01",
         slug="claude-opus-4-5-20251101",
         model_key="claude-opus-4-5-20251101",
-        options={"max_tokens": 1024, "temperature": 0},
+        options={"max_tokens": 1024, "temperature": 0, "thinking": {"type": "disabled"}},
     ),
     _model_run(
         model_run_key="claude-opus-4-6-run-variant-01",
         slug="claude-opus-4-6-1024",
         model_key="claude-opus-4-6",
-        options={"max_tokens": 1024, "temperature": 0},
+        options={
+            "max_tokens": 1024,
+            "temperature": 0,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-6-run-variant-02",
         slug="claude-opus-4-6-4096",
         model_key="claude-opus-4-6",
-        options={"max_tokens": 4096},
+        options={
+            "max_tokens": 4096,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-7-run-variant-01",
         slug="claude-opus-4-7-1024",
         model_key="claude-opus-4-7",
-        options={"max_tokens": 1024},
+        options={
+            "max_tokens": 1024,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-7-run-variant-02",
         slug="claude-opus-4-7-4096",
         model_key="claude-opus-4-7",
-        options={"max_tokens": 4096},
+        options={
+            "max_tokens": 4096,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-7-run-variant-03",
@@ -529,13 +546,21 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_run_key="claude-opus-4-8-run-variant-01",
         slug="claude-opus-4-8-1024",
         model_key="claude-opus-4-8",
-        options={"max_tokens": 1024},
+        options={
+            "max_tokens": 1024,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-8-run-variant-02",
         slug="claude-opus-4-8-4096",
         model_key="claude-opus-4-8",
-        options={"max_tokens": 4096},
+        options={
+            "max_tokens": 4096,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-opus-4-8-run-variant-03",
@@ -699,13 +724,22 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_run_key="claude-sonnet-4-6-run-variant-01",
         slug="claude-sonnet-4-6-1024",
         model_key="claude-sonnet-4-6",
-        options={"max_tokens": 1024, "temperature": 0},
+        options={
+            "max_tokens": 1024,
+            "temperature": 0,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-sonnet-4-6-run-variant-02",
         slug="claude-sonnet-4-6-4096",
         model_key="claude-sonnet-4-6",
-        options={"max_tokens": 4096},
+        options={
+            "max_tokens": 4096,
+            "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
+        },
     ),
     _model_run(
         model_run_key="claude-sonnet-4-6-run-variant-03",
@@ -713,6 +747,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_key="claude-sonnet-4-6",
         options={
             "max_tokens": 16000,
+            "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
     ),
@@ -784,6 +819,7 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         model_key="claude-sonnet-5",
         options={
             "max_tokens": 16000,
+            "output_config": {"effort": "high"},
             "thinking": {"type": "adaptive"},
         },
     ),
@@ -1002,6 +1038,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "candidate_count": 1,
             "temperature": 0,
             "automatic_function_calling": {"disable": True},
+            "thinking_config": {"thinking_level": "high"},
         },
     ),
     _model_run(
@@ -1032,13 +1069,14 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "candidate_count": 1,
             "temperature": 0,
             "automatic_function_calling": {"disable": True},
+            "thinking_config": {"thinking_level": "minimal"},
         },
     ),
     _model_run(
         model_run_key="gemini-3.1-flash-lite-run-variant-02",
         slug="gemini-3.1-flash-lite-defaults",
         model_key="gemini-3.1-flash-lite",
-        options={},
+        options={"thinking_config": {"thinking_level": "minimal"}},
     ),
     _model_run(
         model_run_key="gemini-3.1-pro-preview-run-variant-01",
@@ -1048,6 +1086,7 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "candidate_count": 1,
             "temperature": 0,
             "automatic_function_calling": {"disable": True},
+            "thinking_config": {"thinking_level": "high"},
         },
     ),
     _model_run(
@@ -1067,6 +1106,10 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"googleSearch": {}}],
         },
     ),
+    # This run uses Google's default thinking level, `high`, which today makes it the same as
+    # `gemini-3.1-pro-preview-run-variant-02`. The default is not written out here because the
+    # registry refuses two runs with the same options. Don't remove it: the time-series-benchmark
+    # repo selects this run by its key.
     _model_run(
         model_run_key="gemini-3.1-pro-preview-run-variant-04",
         slug="gemini-3.1-pro-preview-defaults",
@@ -1485,16 +1528,19 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         model_run_key="gpt-5.1-2025-11-13-run-variant-01",
         slug="gpt-5.1-2025-11-13",
         model_key="gpt-5.1-2025-11-13",
+        options={"reasoning": {"effort": "none"}},
     ),
     _model_run(
         model_run_key="gpt-5.2-2025-12-11-run-variant-01",
         slug="gpt-5.2-2025-12-11",
         model_key="gpt-5.2-2025-12-11",
+        options={"reasoning": {"effort": "none"}},
     ),
     _model_run(
         model_run_key="gpt-5.4-2026-03-05-run-variant-01",
         slug="gpt-5.4-2026-03-05",
         model_key="gpt-5.4-2026-03-05",
+        options={"reasoning": {"effort": "none"}},
     ),
     _model_run(
         model_run_key="gpt-5.4-2026-03-05-run-variant-02",
@@ -1515,12 +1561,18 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         model_run_key="gpt-5.4-mini-2026-03-17-run-variant-01",
         slug="gpt-5.4-mini-2026-03-17",
         model_key="gpt-5.4-mini-2026-03-17",
+        options={"reasoning": {"effort": "none"}},
     ),
     _model_run(
         model_run_key="gpt-5.4-nano-2026-03-17-run-variant-01",
         slug="gpt-5.4-nano-2026-03-17",
         model_key="gpt-5.4-nano-2026-03-17",
+        options={"reasoning": {"effort": "none"}},
     ),
+    # This run uses OpenAI's default reasoning effort, `medium`, which today makes it the same as
+    # `gpt-5.5-2026-04-23-run-variant-02`. The default is not written out here because the registry
+    # refuses two runs with the same options. Don't remove it: the forecastbench repo selects this
+    # run by its key.
     _model_run(
         model_run_key="gpt-5.5-2026-04-23-run-variant-01",
         slug="gpt-5.5-2026-04-23",
@@ -2629,7 +2681,7 @@ XAI_MODEL_RUNS: list[ModelRun] = [
         model_run_key="grok-4.3-run-variant-01",
         slug="grok-4.3",
         model_key="grok-4.3",
-        options={"temperature": 0},
+        options={"temperature": 0, "reasoning": {"effort": "low"}},
     ),
     _model_run(
         model_run_key="grok-4.3-run-variant-02",

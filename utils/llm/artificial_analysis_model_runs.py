@@ -13,6 +13,7 @@ ARTIFICIAL_ANALYSIS_MODEL_RUN_DECLARATIONS: tuple[dict[str, Any], ...] = (
         "options": {
             "max_tokens": 16384,
             "output_config": {"effort": "high"},
+            "thinking": {"type": "disabled"},
         },
         "artificial_analysis_id": "2fa8e143-77a8-4d05-bfa8-d3b54634c00f",
     },

@@ -433,6 +433,7 @@ def test_claude_sonnet_5_uses_models_dev_metadata_and_supported_options():
     assert run.slug == "claude-sonnet-5-adaptive-thinking-16000"
     assert run.options == {
         "max_tokens": 16000,
+        "output_config": {"effort": "high"},
         "thinking": {"type": "adaptive"},
     }
 
@@ -791,6 +792,7 @@ def test_artificial_analysis_opus_runs_use_model_display_names_and_token_caps():
     assert non_reasoning.options == {
         "max_tokens": 16384,
         "output_config": {"effort": "high"},
+        "thinking": {"type": "disabled"},
     }
     assert adaptive.artificial_analysis_id == "e9a09db3-8fd6-41dd-ba2f-20e0a2bff7f2"
     assert adaptive.display_name == adaptive.model_key
@@ -806,7 +808,9 @@ def test_artificial_analysis_non_reasoning_runs_default_to_16384_max_tokens():
     from utils.llm import model_runs
 
     non_reasoning_runs = [
-        run for run in model_runs.ARTIFICIAL_ANALYSIS_MODEL_RUNS if "thinking" not in run.options
+        run
+        for run in model_runs.ARTIFICIAL_ANALYSIS_MODEL_RUNS
+        if run.options["thinking"] == {"type": "disabled"}
     ]
     invalid_caps = {
         run.model_run_key: run.options.get("max_tokens")
@@ -1143,6 +1147,7 @@ def test_gemini_3_1_pro_preview_declares_high_thinking_variant():
         "candidate_count": 1,
         "temperature": 0,
         "automatic_function_calling": {"disable": True},
+        "thinking_config": {"thinking_level": "high"},
     }
     assert high_thinking.slug == "gemini-3.1-pro-preview-high"
     assert high_thinking.model_key == "gemini-3.1-pro-preview"
