@@ -8,7 +8,7 @@ from tests.integration.helpers import assert_capital_of_france  # type: ignore[i
 from utils.llm.model_registry import MODELS, Model  # type: ignore[import]
 
 GOOGLE_MODEL: Model | None = next(
-    (model for model in MODELS if model.model_key == "gemini-2.5-pro"), None
+    (model for model in MODELS if model.model_key == "gemini-3.8-flash"), None
 )
 assert GOOGLE_MODEL is not None
 

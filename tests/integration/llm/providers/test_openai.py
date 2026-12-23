@@ -8,7 +8,7 @@ from tests.integration.helpers import assert_capital_of_france  # type: ignore[i
 from utils.llm.model_registry import MODELS, Model  # type: ignore[import]
 
 OPENAI_MODEL: Model | None = next(
-    (model for model in MODELS if model.model_key == "gpt-5-mini-2025-08-07"), None
+    (model for model in MODELS if model.model_key == "gpt-6-luna"), None
 )
 assert OPENAI_MODEL is not None
 
