@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import importlib
+import json
+import warnings
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import anthropic
+import httpx
 import pytest
+from google import genai
+from openai import OpenAI
 
 from utils.llm.lab_registry import LABS
 from utils.llm.provider_registry import PROVIDERS, Provider
+from utils.llm.traces import Attempt
 
 
 def test_labs_have_display_names():
@@ -198,6 +206,7 @@ def test_openai_provider_forwards_options_without_defaults():
             model_id="gpt-5-mini-2025-08-07",
             prompt="forecast",
             options={"reasoning": {"effort": "low"}, "tools": [{"type": "web_search"}]},
+            attempt=Attempt(),
         )
 
     assert text == "42"
@@ -207,6 +216,73 @@ def test_openai_provider_forwards_options_without_defaults():
         reasoning={"effort": "low"},
         tools=[{"type": "web_search"}],
     )
+
+
+@pytest.mark.parametrize(
+    ("provider_path", "client_attribute"),
+    [
+        ("openai.OpenAIProvider", "_openai_client"),
+        ("meta.MetaProvider", "_openai_client"),
+        ("xai.XAIProvider", "_xai_client"),
+    ],
+)
+def test_responses_api_payload_keeps_everything_except_caller_identity(
+    provider_path, client_attribute
+):
+    """The payload should be the provider's JSON minus the caller identifiers it repeats."""
+    module_name, class_name = provider_path.split(".")
+    module = importlib.import_module(f"utils.llm.providers.{module_name}")
+    provider = getattr(module, class_name)(api_key="test")
+    provider_fields = {
+        "id": "resp_1",
+        "object": "response",
+        "status": "completed",
+        "output": [
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": " *0.42* ",
+                        "annotations": [],
+                        "field_unknown_to_the_sdk": {"nested": [1, None]},
+                    }
+                ],
+            }
+        ],
+        "tools": [{"type": "x_search"}],
+        "metadata": {"system_fingerprint": "fp_1"},
+        "usage": {"input_tokens": 3, "output_tokens": 5, "cost_in_usd_ticks": 7},
+    }
+    identity = {
+        "safety_identifier": "caller-marker-1",
+        "user": "caller-marker-2",
+        "prompt_cache_key": "caller-marker-3",
+    }
+
+    def respond_like_the_api(request: httpx.Request) -> httpx.Response:
+        sent = json.loads(request.content)
+        return httpx.Response(200, json={**provider_fields, **{key: sent[key] for key in identity}})
+
+    client = OpenAI(
+        api_key="test",
+        http_client=httpx.Client(transport=httpx.MockTransport(respond_like_the_api)),
+    )
+    setattr(provider, client_attribute, client)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        attempt = Attempt()
+        text = provider._call_model(
+            model_id="model", prompt="forecast", options=identity, attempt=attempt
+        )
+
+    assert text == "*0.42*"
+    assert attempt.payloads == [provider_fields]
+    assert "caller-marker" not in json.dumps(attempt.payloads)
 
 
 def test_openai_provider_does_not_retry_forbidden_responses():
@@ -265,7 +341,9 @@ def test_openai_provider_treats_server_side_failure_as_transient(error_code, err
 
         provider = OpenAIProvider(api_key="sk-test")
         with pytest.raises(TransientProviderError) as excinfo:
-            provider._call_model(model_id="gpt-5.2", prompt="forecast", options={})
+            provider._call_model(
+                model_id="gpt-5.2", prompt="forecast", options={}, attempt=Attempt()
+            )
 
     message = str(excinfo.value)
     assert "gpt-5.2" in message
@@ -318,7 +396,9 @@ def test_openai_provider_reports_failed_response_with_terminal_error_code():
 
         provider = OpenAIProvider(api_key="sk-test")
         with pytest.raises(RuntimeError) as excinfo:
-            provider._call_model(model_id="gpt-5.2", prompt="forecast", options={})
+            provider._call_model(
+                model_id="gpt-5.2", prompt="forecast", options={}, attempt=Attempt()
+            )
 
     assert not isinstance(excinfo.value, TransientProviderError)
     message = str(excinfo.value)
@@ -343,6 +423,7 @@ def test_openai_provider_route_fields_override_reserved_options():
             model_id="gpt-5-mini-2025-08-07",
             prompt="forecast",
             options={"model": "wrong-model", "input": "wrong-prompt", "temperature": 0},
+            attempt=Attempt(),
         )
 
     mock_client.responses.create.assert_called_once_with(
@@ -392,6 +473,7 @@ def test_anthropic_provider_forwards_options_without_asserting_max_tokens():
                 "thinking": {"type": "adaptive"},
                 "tools": [{"type": "web_search_20250305", "name": "web_search"}],
             },
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -425,6 +507,7 @@ def test_anthropic_provider_route_fields_override_reserved_options():
                 "messages": [{"role": "user", "content": "wrong-prompt"}],
                 "max_tokens": 16000,
             },
+            attempt=Attempt(),
         )
 
     mock_client.messages.stream.assert_called_once_with(
@@ -454,6 +537,7 @@ def test_anthropic_provider_uses_beta_messages_for_fallback_options():
                 "fallbacks": [{"model": "claude-opus-4-8"}],
                 "betas": ["server-side-fallback-2026-06-01"],
             },
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -483,6 +567,7 @@ def test_anthropic_provider_uses_sdk_final_text_helper():
             model_id="claude-opus-4-6",
             prompt="forecast",
             options={"max_tokens": 4096},
+            attempt=Attempt(),
         )
 
     assert text == "*0.25\n*0.50"
@@ -519,6 +604,7 @@ def test_anthropic_provider_logs_raw_response_when_response_has_no_text(caplog):
                 model_id="claude-opus-4-6",
                 prompt="forecast",
                 options={"max_tokens": 4096},
+                attempt=Attempt(),
             )
 
     assert "LLM provider response did not include text content" in caplog.text
@@ -549,6 +635,7 @@ def test_anthropic_provider_continues_turn_after_pause_turn():
             model_id="claude-fable-5-1",
             prompt="forecast",
             options={"max_tokens": 128000},
+            attempt=Attempt(),
         )
 
     assert text == "I'll research this first.\nAnswer: *0.04*"
@@ -577,6 +664,7 @@ def test_anthropic_provider_returns_text_when_turn_ends_at_stop_sequence():
             model_id="claude-fable-5-1",
             prompt="forecast",
             options={"max_tokens": 128000, "stop_sequences": ["\n\n"]},
+            attempt=Attempt(),
         )
 
     assert text == "Answer: *0.04*"
@@ -601,10 +689,107 @@ def test_anthropic_provider_continues_turn_when_paused_segment_has_no_text():
 
         provider = AnthropicProvider(api_key="sk-ant-test")
         text = provider._call_model(
-            model_id="claude-fable-5-1", prompt="forecast", options={"max_tokens": 128000}
+            model_id="claude-fable-5-1",
+            prompt="forecast",
+            options={"max_tokens": 128000},
+            attempt=Attempt(),
         )
 
     assert text == "*0.04*"
+
+
+def _anthropic_events(
+    text: str, stop_reason: str, delta: dict[str, Any], usage: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Return the events of one streamed Messages API response."""
+    return [
+        {
+            "type": "message_start",
+            "message": {
+                "id": f"msg_{stop_reason}",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude",
+                "content": [],
+                "stop_reason": None,
+                "stop_sequence": None,
+                "usage": {"input_tokens": 3, "output_tokens": 1, "cache_read_input_tokens": 2},
+            },
+        },
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "text", "text": ""},
+        },
+        {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {"type": "text_delta", "text": text},
+        },
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": stop_reason, "stop_sequence": None, **delta},
+            "usage": usage,
+        },
+        {"type": "message_stop"},
+    ]
+
+
+@pytest.mark.parametrize("options", [{}, {"betas": ["some-beta"]}], ids=["messages", "beta"])
+def test_anthropic_attempt_keeps_the_stream_and_the_closing_fields_the_sdk_drops(options):
+    """Each response should keep all its closing fields, and `chunks` exactly what was sent."""
+    from utils.llm.providers.anthropic import AnthropicProvider
+
+    responses = [
+        _anthropic_events("Searching.", "pause_turn", {"only_paused": 1}, {"output_tokens": 4}),
+        _anthropic_events(
+            "*0.42*",
+            "end_turn",
+            {"container": {"id": "container_1"}, "field_unknown_to_the_sdk": "kept"},
+            {
+                "output_tokens": 9,
+                "output_tokens_details": {"thinking_tokens": 7},
+                "cache_read_input_tokens": None,
+            },
+        ),
+    ]
+    bodies = iter(
+        "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events)
+        for events in responses
+    )
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, text=next(bodies), headers={"content-type": "text/event-stream"}
+        )
+    )
+    provider = AnthropicProvider(api_key="test")
+    provider._anthropic_console = anthropic.Anthropic(
+        api_key="test", http_client=httpx.Client(transport=transport)
+    )
+
+    attempt = Attempt()
+    text = provider._call_model(
+        model_id="claude", prompt="forecast", options={"max_tokens": 16, **options}, attempt=attempt
+    )
+
+    assert text == "Searching.\n*0.42*"
+    paused, finished = attempt.payloads
+    assert paused["stop_reason"] == "pause_turn"
+    assert "only_paused" in paused and "only_paused" not in finished
+    assert paused["content"][0]["text"] == "Searching."
+    assert finished["content"][0]["text"] == "*0.42*"
+    assert finished["container"]["id"] == "container_1"
+    assert finished["field_unknown_to_the_sdk"] == "kept"
+    assert finished["usage"] == {
+        "input_tokens": 3,
+        "output_tokens": 9,
+        "output_tokens_details": {"thinking_tokens": 7},
+        "cache_read_input_tokens": 2,
+    }
+    assert [(chunk["payload"], chunk["chunk"]) for chunk in attempt.chunks] == [
+        (index, event) for index, events in enumerate(responses) for event in events
+    ]
 
 
 def test_anthropic_provider_stops_continuing_after_too_many_pauses():
@@ -624,7 +809,10 @@ def test_anthropic_provider_stops_continuing_after_too_many_pauses():
         provider = anthropic_provider.AnthropicProvider(api_key="sk-ant-test")
         with pytest.raises(RuntimeError, match="pause_turn"):
             provider._call_model(
-                model_id="claude-fable-5-1", prompt="forecast", options={"max_tokens": 128000}
+                model_id="claude-fable-5-1",
+                prompt="forecast",
+                options={"max_tokens": 128000},
+                attempt=Attempt(),
             )
 
 
@@ -646,7 +834,10 @@ def test_anthropic_provider_raises_when_turn_ends_for_any_other_reason(stop_reas
         provider = AnthropicProvider(api_key="sk-ant-test")
         with pytest.raises(RuntimeError, match=stop_reason):
             provider._call_model(
-                model_id="claude-fable-5-1", prompt="forecast", options={"max_tokens": 128000}
+                model_id="claude-fable-5-1",
+                prompt="forecast",
+                options={"max_tokens": 128000},
+                attempt=Attempt(),
             )
 
     assert mock_client.messages.stream.call_count == 1
@@ -686,6 +877,7 @@ def test_google_provider_forwards_options_as_generate_content_config():
             model_id="gemini-2.5-pro",
             prompt="forecast",
             options={"temperature": 0, "tools": [{"googleSearch": {}}]},
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -713,6 +905,7 @@ def test_google_provider_route_fields_are_not_config_options():
             model_id="gemini-2.5-pro",
             prompt="forecast",
             options={"model": "wrong", "contents": "wrong", "temperature": 0},
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -721,6 +914,55 @@ def test_google_provider_route_fields_are_not_config_options():
     assert call_kwargs["model"] == "gemini-2.5-pro"
     assert call_kwargs["contents"] == "forecast"
     assert call_kwargs["config"].model_dump(exclude_none=True) == {"temperature": 0.0}
+
+
+def test_google_payload_keeps_the_answer_without_http_headers():
+    """The payload should hold what Gemini sent and leave out what the SDK adds."""
+    from utils.llm.providers.google import GoogleProvider
+
+    body = {
+        "candidates": [
+            {
+                "content": {
+                    "role": "model",
+                    "parts": [{"text": "Thinking.", "thought": True}, {"text": " *0.42* "}],
+                },
+                "finishReason": "STOP",
+                "groundingMetadata": {"webSearchQueries": ["query"]},
+            }
+        ],
+        "usageMetadata": {"promptTokenCount": 3, "thoughtsTokenCount": 7},
+        "modelVersion": "gemini-1",
+    }
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json=body, headers={"x-header": "header-marker"})
+    )
+    provider = GoogleProvider(api_key="test")
+    provider._google_ai_client = genai.Client(
+        api_key="test",
+        http_options=genai.types.HttpOptions(httpx_client=httpx.Client(transport=transport)),
+    )
+
+    attempt = Attempt()
+    text = provider._call_model(model_id="gemini", prompt="forecast", options={}, attempt=attempt)
+
+    assert text == "*0.42*"
+    assert attempt.payloads == [
+        {
+            "candidates": [
+                {
+                    "content": {
+                        "role": "model",
+                        "parts": [{"text": "Thinking.", "thought": True}, {"text": " *0.42* "}],
+                    },
+                    "finish_reason": "STOP",
+                    "grounding_metadata": {"web_search_queries": ["query"]},
+                }
+            ],
+            "usage_metadata": {"prompt_token_count": 3, "thoughts_token_count": 7},
+            "model_version": "gemini-1",
+        }
+    ]
 
 
 def test_google_provider_rejects_response_without_text():
@@ -738,6 +980,7 @@ def test_google_provider_rejects_response_without_text():
                 model_id="gemini-2.5-pro",
                 prompt="forecast",
                 options={},
+                attempt=Attempt(),
             )
 
 
@@ -762,6 +1005,7 @@ def test_xai_provider_route_fields_override_reserved_options():
                 "input": "wrong-prompt",
                 "temperature": 0,
             },
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -787,7 +1031,9 @@ def test_xai_provider_treats_server_side_failure_as_transient():
 
         provider = XAIProvider(api_key="xai-test")
         with pytest.raises(TransientProviderError) as excinfo:
-            provider._call_model(model_id="grok-4-0709", prompt="forecast", options={})
+            provider._call_model(
+                model_id="grok-4-0709", prompt="forecast", options={}, attempt=Attempt()
+            )
 
     message = str(excinfo.value)
     assert "grok-4-0709" in message
@@ -813,6 +1059,7 @@ def test_together_provider_route_fields_override_reserved_options():
                 "messages": [{"role": "user", "content": "wrong-prompt"}],
                 "temperature": 0,
             },
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -888,6 +1135,7 @@ def test_openai_compatible_chat_provider_streams_chat_completions_route(
                 "reasoning_effort": "max",
                 "tools": tools,
             },
+            attempt=Attempt(),
         )
 
     assert text == "forecast"
@@ -920,7 +1168,9 @@ def test_openai_compatible_chat_provider_rejects_stream_without_text(
 
         provider = provider_class(api_key="chat-test")
         with pytest.raises(RuntimeError, match=f"{provider_name} response did not include text"):
-            provider._call_model(model_id=model_id, prompt="forecast", options={})
+            provider._call_model(
+                model_id=model_id, prompt="forecast", options={}, attempt=Attempt()
+            )
 
 
 @pytest.mark.parametrize(
@@ -941,7 +1191,9 @@ def test_openai_compatible_chat_provider_returns_text_when_stream_finishes_norma
         mock_openai.return_value = mock_client
 
         provider = provider_class(api_key="chat-test")
-        text = provider._call_model(model_id=model_id, prompt="forecast", options={})
+        text = provider._call_model(
+            model_id=model_id, prompt="forecast", options={}, attempt=Attempt()
+        )
 
     assert text == "0.42"
 
@@ -976,7 +1228,9 @@ def test_openai_compatible_chat_provider_rejects_stream_that_stops_early(
 
         provider = provider_class(api_key="chat-test")
         with pytest.raises(RuntimeError, match=rf"{provider_name}.*{model_id}.*{finish_reason}"):
-            provider._call_model(model_id=model_id, prompt="forecast", options={})
+            provider._call_model(
+                model_id=model_id, prompt="forecast", options={}, attempt=Attempt()
+            )
 
 
 @pytest.mark.parametrize(
@@ -1011,9 +1265,72 @@ def test_openai_compatible_chat_provider_retries_only_a_provider_side_stop(
 
         provider = provider_class(api_key="chat-test")
         with pytest.raises(RuntimeError) as excinfo:
-            provider._call_model(model_id=model_id, prompt="forecast", options={})
+            provider._call_model(
+                model_id=model_id, prompt="forecast", options={}, attempt=Attempt()
+            )
 
     assert is_transient(excinfo.value) is transient
+
+
+def test_openai_compatible_chat_attempt_keeps_the_stream_and_rebuilds_it():
+    """The payload should join text and keep every field, and `chunks` hold what was sent."""
+    from utils.llm.providers.zai import ZAIProvider
+
+    shared = {"id": "chat_1", "object": "chat.completion.chunk", "created": 1, "model": "glm"}
+    sent_once = {"request_id": "r1"}
+
+    def chunk(delta: dict[str, Any], choice: dict[str, Any] | None = None, **top: Any):
+        return {**shared, "choices": [{"index": 0, "delta": delta, **(choice or {})}], **top}
+
+    chunks = [
+        chunk({"role": "assistant", "content": None, "reasoning_content": "Think"}, **sent_once),
+        chunk({"role": "assistant", "content": None, "reasoning_content": "ing."}, request_id=None),
+        chunk({"role": None}, {"server_tool_event": {"type": "call_started"}}),
+        chunk({}, {"server_tool_event": {"type": "call_completed", "sources": [{"url": "u"}]}}),
+        chunk({"role": "assistant", "content": " *0.", "notes": [{"a": 1}]}),
+        chunk({"role": "assistant", "content": "42* ", "notes": [{"a": 2}]}),
+        chunk({}, {"finish_reason": "stop", "usage": {"total_tokens": 9}}, web_search=["source"]),
+        {**shared, "choices": [], "usage": {"total_tokens": 9}},
+    ]
+    body = "".join(f"data: {json.dumps(item)}\n\n" for item in chunks) + "data: [DONE]\n\n"
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, text=body, headers={"content-type": "text/event-stream"}
+        )
+    )
+    provider = ZAIProvider(api_key="test")
+    provider._chat_client = OpenAI(api_key="test", http_client=httpx.Client(transport=transport))
+
+    attempt = Attempt()
+    text = provider._call_model(model_id="glm", prompt="forecast", options={}, attempt=attempt)
+
+    assert text == "*0.42*"
+    assert attempt.payloads == [
+        {
+            **shared,
+            **sent_once,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": " *0.42* ",
+                        "reasoning_content": "Thinking.",
+                        "notes": [{"a": 2}],
+                    },
+                    "finish_reason": "stop",
+                    "server_tool_event": {"type": "call_completed", "sources": [{"url": "u"}]},
+                    "usage": {"total_tokens": 9},
+                }
+            ],
+            "usage": {"total_tokens": 9},
+            "web_search": ["source"],
+        }
+    ]
+    assert [chunk["chunk"] for chunk in attempt.chunks] == chunks
+    assert {chunk["payload"] for chunk in attempt.chunks} == {0}
+    arrivals = [chunk["seconds"] for chunk in attempt.chunks]
+    assert arrivals == sorted(arrivals) and arrivals[0] >= 0
 
 
 def test_meta_provider_uses_openai_responses_route():
@@ -1031,6 +1348,7 @@ def test_meta_provider_uses_openai_responses_route():
             model_id="muse-spark-1.3",
             prompt="forecast",
             options={"reasoning": {"effort": "xhigh"}, "tools": [{"type": "web_search"}]},
+            attempt=Attempt(),
         )
 
     assert text == "42"

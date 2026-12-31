@@ -50,7 +50,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Any, Final, Type
 
 from google.api_core import exceptions
@@ -81,6 +81,14 @@ from .providers.openai import OpenAIProvider
 from .providers.together import TogetherProvider
 from .providers.xai import XAIProvider
 from .providers.zai import ZAIProvider
+from .traces import (
+    Attempt,
+    ResponseWithTrace,
+    TracedCallError,
+    add_options,
+    build_trace,
+    without_secrets,
+)
 
 # Registry for API keys by provider class
 _PROVIDER_API_KEYS: dict[Type[BaseLLMProvider], str] = {}
@@ -519,6 +527,54 @@ def get_response(
         prompt=prompt,
         options=options if options is not None else {},
     )
+
+
+def get_response_with_trace(
+    provider: Provider,
+    model_id: str,
+    prompt: str,
+    options: dict[str, Any] | None = None,
+    trace_options: dict[str, Any] | None = None,
+    model_run_key: str | None = None,
+) -> ResponseWithTrace:
+    """Request text like `get_response`, and return it with a trace of the call.
+
+    `trace_options` are added to `options` without changing them, and the trace records them.
+
+    Raises:
+        TracedCallError: If the call fails. It holds the trace and chunks, and the provider's
+            error is its `__cause__`.
+    """
+    provider_cls = _get_provider_class(provider)
+    provider_instance = _get_provider_instance(provider_cls)
+    options = options if options is not None else {}
+    trace_options = trace_options if trace_options is not None else {}
+    # Stripped, because a key can be stored with a newline that the SDK leaves out.
+    values = (_PROVIDER_API_KEYS.get(provider_cls), options.get("safety_identifier"))
+    secrets = [value.strip() for value in values if isinstance(value, str) and value.strip()]
+    attempts: list[Attempt] = []
+    build = partial(
+        build_trace,
+        provider_name=provider.name,
+        provider_model_id=model_id,
+        model_run_key=model_run_key,
+        trace_options=trace_options,
+        sdk_package=provider_instance.sdk_package,
+        attempts=attempts,
+        secrets=secrets,
+    )
+    try:
+        text = provider_instance.get_response(
+            model_id=model_id,
+            prompt=prompt,
+            options=add_options(options, trace_options),
+            attempts=attempts,
+        )
+    except Exception as exc:
+        message = without_secrets(f"{type(exc).__name__}: {exc}", secrets)
+        raise TracedCallError(message, *build()) from exc
+    trace, chunks = build()
+    return ResponseWithTrace(text=text, trace=trace, chunks=chunks)
 
 
 def _get_provider_class(provider: Provider) -> Type[BaseLLMProvider]:

@@ -11,10 +11,10 @@ from ..helpers import assert_capital_of_france
 
 # Curated representatives per provider.
 SMOKE_TEST_MODEL_KEYS = [
-    "gpt-5-mini-2025-08-07",
+    "gpt-6-luna",
     "claude-sonnet-4-6",
     "grok-4.3",
-    "gemini-2.5-pro",
+    "gemini-3.8-flash",
 ]
 
 SMOKE_TEST_MODELS = [MODELS_BY_KEY[model_key] for model_key in SMOKE_TEST_MODEL_KEYS]

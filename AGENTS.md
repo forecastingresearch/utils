@@ -41,7 +41,9 @@ The shared LLM registry has two layers:
 
 Users of this registry should choose from `MODEL_RUNS` by `model_run_key`; that key is the immutable benchmark identity for the exact model and options that were used. Use `slug` only as a human-readable convenience name.
 
-Any new option or set of options to a model will require a new model run entry.
+Any new option or set of options to a model will require a new model run entry. The one exception
+is `trace_options`, which only ask a provider to return more data (see
+[Trace options](#trace-options)).
 
 ### Before adding a model or model run
 
@@ -125,6 +127,9 @@ PY
 - Write `slug` explicitly as the descriptive human-readable identifier. Slugs must be unique, but may be changed before or after publication when naming conventions improve.
 - Use `filename_safe_name` when a model-run key needs to become part of a filename; do not hand-roll lossy replacements for characters such as `/` or `*`.
 - Put every runtime call option in the `ModelRun` declaration; do not add hidden defaults elsewhere.
+- Never rely on a provider's default. Declare every option that affects how the model works, even
+  when it equals the default today. A provider can change a default, and a frozen run would then
+  mean something else.
 - Use exact provider option names and values as they are passed to `get_response`.
 - If an option affects performance and should appear in human-readable slugs, filenames, or forecast labels, make the handwritten `slug` reflect it.
 - Unit tests validate declared top-level provider option names against installed provider SDK
@@ -169,6 +174,20 @@ After adding an AA model run:
 - Add or update shared registry coverage tests for the new selectable model-run key.
 - Run the focused model-run and AA metadata tests, then run the full lint/test suite before committing.
 
+### Trace options
+
+A run's `trace_options` ask the provider to return more data, such as reasoning summaries. Only
+`ModelRun.get_response_with_trace` sends them, added to the run's `options`.
+
+- Declare them on each model run, next to `options`. Start from a similar run of the same provider
+  and check the provider's docs for new ones.
+- Some work only with certain `options`, and a provider can refuse the whole request. Whoever adds
+  the run checks that they work together; the live smoke test makes a traced call for this.
+- A trace option may change only what the provider returns. An option that changes how the model
+  works belongs in `options`, as a new model run.
+- They are not part of a run's identity, so they can change without a new `model_run_key`. Agree
+  each change with the maintainer.
+
 ### Live Model-Run Smoke Tests
 
 Integration tests that hit real LLM APIs require provider API keys.
@@ -177,7 +196,7 @@ Integration tests that hit real LLM APIs require provider API keys.
 - `configure_api_keys(from_gcp=True)` reads provider keys from GCP Secret Manager using the secret names in `utils/helpers/constants.py`.
 - The standard LLM secret names are `API_KEY_OPENAI`, `API_KEY_ANTHROPIC`, `API_KEY_GEMINI`, `API_KEY_META`, `API_KEY_MOONSHOT_AI`, `API_KEY_XAI`, `API_KEY_ZAI`, `API_KEY_DEEPSEEK`, and `API_KEY_TOGETHERAI` (the registry still loads the Together key, but the Together provider is retired).
 - To test a specific shared model run, set `LLM_MODEL_RUN_KEYS` to one or more comma-separated immutable `model_run_key`s and run `pytest --integration tests/integration/llm/test_model_runs.py`.
-- The model-run integration test calls `model_run.get_response`, so it uses the run's declared provider route, provider model ID, and options.
+- The model-run integration tests call `model_run.get_response` and `model_run.get_response_with_trace`, so they use the run's declared provider route, provider model ID, and options, with and without its trace options.
 - For a newly added model run, prefer running its exact smoke test before assuming the provider accepts the declared options.
 
 ## Validation

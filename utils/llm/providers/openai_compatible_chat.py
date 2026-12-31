@@ -6,8 +6,58 @@ from typing import Any, ClassVar, Dict
 
 from openai import OpenAI  # type: ignore[import]
 
+from ..traces import Attempt, as_sent
 from ..utils import TransientProviderError
 from .base import BaseLLMProvider
+
+# Message fields whose text arrives in pieces, to be joined in order.
+_TEXT_FIELDS = ("content", "reasoning_content")
+
+
+def rebuild_completion(chunks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return one chat completion put together from its stream chunks.
+
+    Text is joined in order. Any other field has the last value sent, so earlier values, such as
+    DeepSeek's search progress updates, are only in the trace's chunks.
+
+    The SDK's `ChatCompletionStreamState` is not used because it drops fields it does not know,
+    joins a `role` that Z.ai repeats in every chunk, and raises on some unknown list fields.
+    """
+    completion: dict[str, Any] = {}
+    choices: dict[int, dict[str, Any]] = {}
+    messages: dict[int, dict[str, Any]] = {}
+    text_pieces: dict[tuple[int, str], list[str]] = {}
+    for chunk in chunks:
+        _keep_last(completion, chunk, skip=("choices",))
+        for choice in chunk.get("choices") or []:
+            index = choice.get("index", 0)
+            delta = choice.get("delta") or {}
+            _keep_last(choices.setdefault(index, {"index": index}), choice, skip=("delta",))
+            _keep_last(messages.setdefault(index, {}), delta, skip=())
+            for name in _TEXT_FIELDS:
+                if isinstance(delta.get(name), str):
+                    text_pieces.setdefault((index, name), []).append(delta[name])
+    for (index, name), pieces in text_pieces.items():
+        messages[index][name] = "".join(pieces)
+    rebuilt = [{**choice, "message": messages[index]} for index, choice in choices.items()]
+    return {**completion, "choices": rebuilt}
+
+
+def _unstreamed_body(stream: Any) -> dict[str, Any] | None:
+    """Return the body of a response that is not a stream, such as an error message, or None.
+
+    The SDK finds no chunks in such a body, so it would otherwise be lost.
+    """
+    if "text/event-stream" in stream.response.headers.get("content-type", ""):
+        return None
+    return {"body": stream.response.read().decode(errors="replace")}
+
+
+def _keep_last(rebuilt: dict[str, Any], sent: dict[str, Any], *, skip: tuple[str, ...]) -> None:
+    """Copy sent fields into `rebuilt`; a null never replaces a value already there."""
+    for name, value in sent.items():
+        if name not in skip and (value is not None or name not in rebuilt):
+            rebuilt[name] = value
 
 
 class OpenAICompatibleChatProvider(BaseLLMProvider):
@@ -17,6 +67,7 @@ class OpenAICompatibleChatProvider(BaseLLMProvider):
     `retry_message`.
     """
 
+    sdk_package = "openai"
     provider_name: ClassVar[str]
     api_base_url: ClassVar[str]
 
@@ -38,7 +89,9 @@ class OpenAICompatibleChatProvider(BaseLLMProvider):
             )
         self._chat_client = OpenAI(api_key=api_key, base_url=self.api_base_url)
 
-    def _call_model(self, *, model_id: str, prompt: str, options: dict[str, Any]) -> str:
+    def _call_model(
+        self, *, model_id: str, prompt: str, options: dict[str, Any], attempt: Attempt
+    ) -> str:
         # Stream so that long thinking phases keep bytes flowing on the connection: a
         # non-streamed request buffers the whole completion server-side, and intermediaries
         # drop the idle connection before it arrives. Server-side tools (for example Z.ai's
@@ -53,9 +106,11 @@ class OpenAICompatibleChatProvider(BaseLLMProvider):
         }
 
         stream = self._chat_client.chat.completions.create(**request_payload)
+        attempt.record_chunk(_unstreamed_body, stream)
         content_parts = []
         finish_reason = None
         for chunk in stream:
+            attempt.record_chunk(as_sent, chunk)
             if not chunk.choices:
                 continue
             choice = chunk.choices[0]
@@ -63,6 +118,7 @@ class OpenAICompatibleChatProvider(BaseLLMProvider):
                 finish_reason = choice.finish_reason
             if choice.delta.content:
                 content_parts.append(choice.delta.content)
+        attempt.record_payload(rebuild_completion, attempt.current_chunks())
 
         # Only an explicit reason other than `stop` fails the call: `length` is a truncated
         # answer, Z.ai also reports `sensitive`, `model_context_window_exceeded` and

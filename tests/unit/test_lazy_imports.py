@@ -34,6 +34,22 @@ def test_import_utils_does_not_load_llm_model_runs_or_providers():
     ), f"Importing utils eagerly pulled in LLM modules:\n{result.stderr}"
 
 
+def test_providers_import_the_openai_apis_before_any_call():
+    """The OpenAI SDK's lazy imports can deadlock when threads trigger them during calls."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; import utils.llm.providers; "
+            "needed = {'openai.resources.chat', 'openai.resources.responses'}; "
+            "assert needed <= sys.modules.keys(), needed - sys.modules.keys()",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_import_llm_does_not_load_model_runs_providers_or_snapshots():
     """Importing utils.llm must not trigger heavy model-run/provider imports."""
     result = subprocess.run(

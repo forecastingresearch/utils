@@ -62,6 +62,39 @@ human-readable slug `claude-sonnet-4-6-1024`. Use immutable `model_run_key` valu
 references. Human-readable slugs are available for display and convenience lookups but while the
 `model_run_key` should be used for stable lookups
 
+## Tracing a Call
+
+`get_response_with_trace(prompt)` makes the same call and also returns a record of it:
+
+```python
+from utils.llm.model_runs import get_model_run
+from utils.llm.traces import TracedCallError
+
+model_run = get_model_run("claude-haiku-5-5-run-variant-02")
+try:
+    response = model_run.get_response_with_trace("What is the capital of France?")
+except TracedCallError as error:
+    save(error.trace, error.chunks)  # a failed call has a trace too
+    raise
+
+print(response.text)  # what `get_response` returns
+save(response.trace, response.chunks)
+```
+
+- `trace` is a JSON-ready dict: the provider, model and run, UTC times, SDK version, and one entry
+  in `attempts` for each try. Each attempt holds its duration, its error if it failed, and
+  `payloads`, the provider's full responses with the field names of its SDK. A response that could
+  not be used, such as a cut-off answer, is kept in its attempt.
+- `chunks` holds every chunk of a streamed response, with the seconds since its attempt started.
+  It is a backup for checking `payloads`, and is empty for providers that do not stream.
+- The API key and `safety_identifier` are redacted from both. Prompts and answers are not, and
+  this package stores nothing: saving them safely is up to the caller. The provider's original
+  error, the `__cause__` of a `TracedCallError`, is not redacted either.
+- Recording never makes a call fail. Anything that could not be recorded is noted in the attempt's
+  `recording_errors`.
+- A traced call also sends the run's `trace_options`, which ask the provider for more data, such as
+  reasoning summaries. Pass `use_trace_options=False` to leave them out.
+
 ## LLM Structured Output
 
 `get_response` returns the model's text. When you ask a provider for structured output, that
