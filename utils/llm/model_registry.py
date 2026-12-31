@@ -965,6 +965,7 @@ MOONSHOT_AI_MODELS: Final[list[Model]] = [
         models_dev_reference=ModelsDevReference(provider_id="moonshotai", model_id="kimi-k2.6"),
         # Models.dev says April 20; Moonshot's announcement date is April 21.
         manual_release_date=date(2026, 4, 21),
+        active=False,
     ),
     moonshot_ai_model(
         model_key="kimi-k3",
