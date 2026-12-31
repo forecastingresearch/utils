@@ -1371,6 +1371,10 @@ GOOGLE_MODELS: Final[list[Model]] = [
         model_key="gemini-4-neon",
         models_dev_reference=ModelsDevReference(provider_id="google", model_id="gemini-4-neon"),
     ),
+    google_model(
+        model_key="gemini-helium",
+        models_dev_reference=ModelsDevReference(provider_id="google", model_id="gemini-helium"),
+    ),
 ]
 
 

@@ -128,6 +128,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "gemini-4-hydrogen-run-variant-02",
     "gemini-4-neon-run-variant-01",
     "gemini-4-neon-run-variant-02",
+    "gemini-helium-run-variant-01",
     "gemma-4-31b-it-run-variant-01",
     "gemma-4-31b-it-run-variant-02",
     "glm-4.5-air-fp8-run-variant-01",

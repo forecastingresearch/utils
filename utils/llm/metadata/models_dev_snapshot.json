@@ -444,6 +444,19 @@
           "temperature": true,
           "tool_call": true
         },
+        "gemini-helium": {
+          "id": "gemini-helium",
+          "limit": {
+            "context": 1048576,
+            "output": 65536
+          },
+          "name": "Gemini Helium",
+          "reasoning": true,
+          "release_date": "2026-12-18",
+          "structured_output": true,
+          "temperature": true,
+          "tool_call": true
+        },
         "gemma-4-31b-it": {
           "id": "gemma-4-31b-it",
           "limit": {

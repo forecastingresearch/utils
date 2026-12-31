@@ -1268,6 +1268,16 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
             "max_output_tokens": 65536,
         },
     ),
+    _model_run(
+        model_run_key="gemini-helium-run-variant-01",
+        slug="gemini-helium-high-web-search-64k",
+        model_key="gemini-helium",
+        options={
+            "thinking_config": {"thinking_level": "high"},
+            "tools": [{"googleSearch": {}}, {"urlContext": {}}],
+            "max_output_tokens": 65536,
+        },
+    ),
 ]
 
 
