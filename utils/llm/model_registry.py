@@ -1181,6 +1181,13 @@ ANTHROPIC_MODELS: Final[list[Model]] = [
             model_id="claude-opus-5-6",
         ),
     ),
+    anthropic_model(
+        model_key="claude-sonnet-5-6",
+        models_dev_reference=ModelsDevReference(
+            provider_id="anthropic",
+            model_id="claude-sonnet-5-6",
+        ),
+    ),
 ]
 
 # xAI models: https://console.x.ai/ -> API Models

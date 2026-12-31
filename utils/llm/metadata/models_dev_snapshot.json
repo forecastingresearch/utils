@@ -210,6 +210,19 @@
           "structured_output": true,
           "temperature": false,
           "tool_call": true
+        },
+        "claude-sonnet-5-6": {
+          "id": "claude-sonnet-5-6",
+          "limit": {
+            "context": 1000000,
+            "output": 128000
+          },
+          "name": "Claude Sonnet 5.6",
+          "reasoning": true,
+          "release_date": "2026-12-21",
+          "structured_output": true,
+          "temperature": false,
+          "tool_call": true
         }
       },
       "name": "Anthropic"

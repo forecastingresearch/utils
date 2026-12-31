@@ -76,6 +76,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "claude-sonnet-5-5-run-variant-02",
     "claude-sonnet-5-5-run-variant-03",
     "claude-sonnet-5-5-run-variant-04",
+    "claude-sonnet-5-6-run-variant-01",
     "claude-sonnet-5-run-variant-01",
     "claude-sonnet-5-run-variant-02",
     "claude-sonnet-5-run-variant-03",
