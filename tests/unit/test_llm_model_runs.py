@@ -65,6 +65,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "claude-opus-5-5-run-variant-04",
     "claude-opus-5-5-run-variant-05",
     "claude-opus-5-6-run-variant-01",
+    "claude-opus-5-6-run-variant-02",
     "claude-opus-5-run-variant-01",
     "claude-sonnet-4-20250514-run-variant-01",
     "claude-sonnet-4-5-20250929-run-variant-01",
@@ -128,6 +129,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "gemini-4-hydrogen-run-variant-02",
     "gemini-4-neon-run-variant-01",
     "gemini-4-neon-run-variant-02",
+    "gemini-4-neon-run-variant-03",
     "gemini-helium-run-variant-01",
     "gemma-4-31b-it-run-variant-01",
     "gemma-4-31b-it-run-variant-02",
@@ -243,6 +245,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "gpt-6.2-astra-run-variant-01",
     "gpt-6.2-sol-run-variant-01",
     "gpt-6.3-astra-run-variant-01",
+    "gpt-6.3-astra-run-variant-02",
     "grok-4-0709-run-variant-01",
     "grok-4-1-fast-non-reasoning-run-variant-01",
     "grok-4-1-fast-reasoning-run-variant-01",
@@ -308,6 +311,7 @@ HISTORICAL_MODEL_RUN_KEYS = (
     "muse-wonder-1.0-run-variant-02",
     "muse-wonder-1.0-run-variant-03",
     "muse-wonder-1.0-run-variant-04",
+    "muse-wonder-1.0-run-variant-05",
     "o3-2025-04-16-run-variant-01",
     "o3-mini-2025-01-31-run-variant-01",
     "o4-mini-2025-04-16-run-variant-01",
@@ -1536,6 +1540,21 @@ def test_declared_reasoning_options_match_models_dev_support():
     }
 
     assert invalid_reasoning_runs == {}
+
+
+def test_external_harness_runs_are_lookup_only():
+    """Resolve imported forecasts without enabling standalone API runs."""
+    from utils.llm import model_runs
+
+    imported = [run for run in model_runs.MODEL_RUNS if run.harness is not None]
+    assert imported
+    for run in imported:
+        assert model_runs.get_model_run_by_slug(run.slug) is run
+        assert model_runs.select_model_runs([run.model_run_key], active_only=False) == [run]
+        with pytest.raises(KeyError, match="Inactive"):
+            model_runs.select_model_runs([run.model_run_key])
+        with pytest.raises(ValueError, match="external harness"):
+            run.get_response("fixture")
 
 
 def test_active_model_runs_exclude_runs_for_inactive_models():

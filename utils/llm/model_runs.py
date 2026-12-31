@@ -30,6 +30,17 @@ MODEL_RUN_KEY_SUFFIX_PATTERN = re.compile(r"^run-variant-[0-9]{2}$")
 
 
 @dataclass(frozen=True, slots=True)
+class ExternalHarness:
+    """Settings recorded by an external agent that supplied completed forecasts."""
+
+    name: str
+    mode: str
+    effort: str
+    pi_model: str
+    search: str
+
+
+@dataclass(frozen=True, slots=True)
 class ModelRun:
     """Concrete LLM run with provider options."""
 
@@ -46,6 +57,7 @@ class ModelRun:
     # Stable Artificial Analysis snapshot ID when this run is backed by AA metadata.
     # None means the run is declared only in this registry.
     artificial_analysis_id: str | None = None
+    harness: ExternalHarness | None = None
 
     def __post_init__(self) -> None:
         """Validate model-run metadata."""
@@ -55,6 +67,8 @@ class ModelRun:
             artificial_analysis_id=self.artificial_analysis_id,
         )
         validate_registry_key(self.slug, field_name="ModelRun slug")
+        if self.harness is not None and (self.options or self.artificial_analysis_id):
+            raise ValueError("External harness runs cannot declare direct provider calls")
 
         if self.artificial_analysis_id is None:
             return
@@ -110,6 +124,8 @@ class ModelRun:
 
     def get_response(self, prompt: str, **kwargs: Any) -> str:
         """Request a response from the configured provider and model."""
+        if self.harness is not None:
+            raise ValueError(f"{self.model_run_key} requires its external harness")
         merged_options = deepcopy(self.options)
         merged_options.update(deepcopy(kwargs))
         logger.info(
@@ -179,6 +195,7 @@ def _model_run(
     model_key: str,
     options: dict[str, Any] | None = None,
     artificial_analysis_id: str | None = None,
+    harness: ExternalHarness | None = None,
 ) -> ModelRun:
     """Create a model run from a canonical model key."""
     try:
@@ -192,6 +209,7 @@ def _model_run(
         model=model,
         options=deepcopy(options) if options is not None else {},
         artificial_analysis_id=artificial_analysis_id,
+        harness=harness,
     )
 
 
@@ -207,7 +225,7 @@ def _validate_unique_model_runs(runs: Sequence[ModelRun]) -> None:
         if run.slug in seen_slugs:
             raise ValueError(f"Duplicate LLM model-run slug: {run.slug}")
         seen_slugs.add(run.slug)
-        fingerprint = _model_run_options_fingerprint(run.model_key, run.options)
+        fingerprint = (_model_run_options_fingerprint(run.model_key, run.options), run.harness)
         if fingerprint in seen_fingerprints:
             raise ValueError(
                 "Duplicate LLM model-run fingerprint for model_key/options: "
@@ -650,6 +668,12 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
                 {"type": "web_fetch_20260318", "name": "web_fetch"},
             ],
         },
+    ),
+    _model_run(
+        model_run_key="claude-opus-5-6-run-variant-02",
+        slug="claude-opus-5-6-max-pi-workspace-exa",
+        model_key="claude-opus-5-6",
+        harness=ExternalHarness("pi", "workspace", "max", "anthropic/claude-opus-5-6", "exa"),
     ),
     _model_run(
         model_run_key="claude-opus-5-run-variant-01",
@@ -1269,6 +1293,12 @@ GOOGLE_MODEL_RUNS: list[ModelRun] = [
         },
     ),
     _model_run(
+        model_run_key="gemini-4-neon-run-variant-03",
+        slug="gemini-4-neon-high-pi-workspace-exa",
+        model_key="gemini-4-neon",
+        harness=ExternalHarness("pi", "workspace", "high", "google/gemini-4-neon", "exa"),
+    ),
+    _model_run(
         model_run_key="gemini-helium-run-variant-01",
         slug="gemini-helium-high-web-search-64k",
         model_key="gemini-helium",
@@ -1368,6 +1398,12 @@ META_MODEL_RUNS: list[ModelRun] = [
             "tools": [{"type": "web_search"}],
             "max_output_tokens": 131072,
         },
+    ),
+    _model_run(
+        model_run_key="muse-wonder-1.0-run-variant-05",
+        slug="muse-wonder-1.0-xhigh-pi-workspace-exa",
+        model_key="muse-wonder-1.0",
+        harness=ExternalHarness("pi", "workspace", "xhigh", "meta/muse-wonder-1.0", "exa"),
     ),
 ]
 
@@ -2285,6 +2321,12 @@ OAI_MODEL_RUNS: list[ModelRun] = [
         },
     ),
     _model_run(
+        model_run_key="gpt-6.3-astra-run-variant-02",
+        slug="gpt-6.3-astra-xhigh-pi-workspace-exa",
+        model_key="gpt-6.3-astra",
+        harness=ExternalHarness("pi", "workspace", "xhigh", "openai/gpt-6.3-astra", "exa"),
+    ),
+    _model_run(
         model_run_key="o3-2025-04-16-run-variant-01",
         slug="o3-2025-04-16",
         model_key="o3-2025-04-16",
@@ -2907,7 +2949,9 @@ MODEL_RUNS_BY_SLUG: dict[str, ModelRun] = {run.slug: run for run in MODEL_RUNS}
 
 # MODEL_RUNS is historical. ACTIVE_MODEL_RUNS is the current live-callable
 # subset for benchmarks and integration sweeps.
-ACTIVE_MODEL_RUNS: list[ModelRun] = [run for run in MODEL_RUNS if run.model.active]
+ACTIVE_MODEL_RUNS: list[ModelRun] = [
+    run for run in MODEL_RUNS if run.model.active and run.harness is None
+]
 ACTIVE_MODEL_RUNS_BY_KEY: dict[str, ModelRun] = {
     run.model_run_key: run for run in ACTIVE_MODEL_RUNS
 }

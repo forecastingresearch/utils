@@ -14,7 +14,7 @@ from the pull request's base branch and one from the PR head:
     python scripts/check_model_run_immutability.py check base.ndjson pr.ndjson
 
 `check` fails when a run present on the base is missing from the PR, or is
-present with a different `model_key` or `options`. Adding runs is always
+present with a different `model_key`, `options` or external `harness`. Adding runs is always
 allowed. Everything else is deliberately NOT compared: `slug` and `active`
 are documented as changeable (AGENTS.md), and release dates plus the
 `models_dev_*` metadata are resolved from a refreshable snapshot, so none of
@@ -35,12 +35,12 @@ import argparse
 import hashlib
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
 # The identity of a run. Everything else on a ModelRun/Model may change.
-IMMUTABLE_FIELDS: tuple[str, ...] = ("model_run_key", "model_key", "options")
+IMMUTABLE_FIELDS: tuple[str, ...] = ("model_run_key", "model_key", "options", "harness")
 
 
 def canonical_json(value: Any) -> str:
@@ -63,6 +63,7 @@ def registry_records() -> list[dict[str, Any]]:
             "model_run_key": run.model_run_key,
             "model_key": run.model_key,
             "options": run.options,
+            "harness": asdict(run.harness) if getattr(run, "harness", None) else None,
         }
         for run in model_runs.MODEL_RUNS
     ]
