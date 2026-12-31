@@ -639,6 +639,19 @@ ANTHROPIC_MODEL_RUNS: list[ModelRun] = [
         },
     ),
     _model_run(
+        model_run_key="claude-opus-5-6-run-variant-01",
+        slug="claude-opus-5-6-medium-web-search-128k",
+        model_key="claude-opus-5-6",
+        options={
+            "max_tokens": 128000,
+            "output_config": {"effort": "medium"},
+            "tools": [
+                {"type": "web_search_20260318", "name": "web_search"},
+                {"type": "web_fetch_20260318", "name": "web_fetch"},
+            ],
+        },
+    ),
+    _model_run(
         model_run_key="claude-opus-5-run-variant-01",
         slug="claude-opus-5-adaptive-thinking-max-web-search-code-execution-128k",
         model_key="claude-opus-5",
