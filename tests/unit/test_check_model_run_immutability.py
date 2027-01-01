@@ -88,6 +88,14 @@ def test_registry_dump_covers_every_run_sorted_with_only_immutable_fields() -> N
     assert set(records[0]) == set(immutability.IMMUTABLE_FIELDS) | {"fingerprint"}
 
 
+def test_external_effort_is_immutable() -> None:
+    """Changing the effort of an imported forecast requires a new key."""
+    record = next(row for row in immutability.registry_records() if row["harness"])
+    changed = {**record, "harness": {**record["harness"], "effort": "different"}}
+    violations = immutability.find_violations(_dump([record]), _dump([changed]))
+    assert [violation.kind for violation in violations] == ["changed"]
+
+
 def test_dump_round_trips_through_load(tmp_path: Path) -> None:
     """What `dump` writes, `load_ndjson` reads back unchanged."""
     records = immutability.registry_records()
